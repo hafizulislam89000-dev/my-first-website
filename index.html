@@ -26,5 +26,24 @@
   <p>এটি আমার প্রথম ওয়েবসাইট।</p>
   <p>আমি হাফিজুল ইসলাম, আমি ওয়েবসাইট বানানো শিখছি।</p> 
   <a href="https://www.facebook.com/profile.php?id=61573849912099"><button>আমার ফেসবুক পেজ</button></a>
+<h2>আমার পোস্ট</h2>
+<textarea id="postBox" rows="3" style="width:90%;font-size:18px;" placeholder="কিছু লিখুন..."></textarea>
+<br>
+<button onclick="addPost()">পোস্ট করুন</button>
+<div id="posts"></div>
+<script>
+function addPost() {
+  var box = document.getElementById("postBox");
+  var text = box.value.trim();
+  if (text === "") { return; }
+  var p = document.createElement("p");
+  p.style.background = "white";
+  p.style.padding = "10px";
+  p.style.borderRadius = "8px";
+  p.textContent = text;
+  document.getElementById("posts").prepend(p);
+  box.value = "";
+}
+</script>
 </body>
 </html>
