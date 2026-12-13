@@ -36,12 +36,23 @@ function addPost() {
   var box = document.getElementById("postBox");
   var text = box.value.trim();
   if (text === "") { return; }
+  var wrap = document.createElement("div");
+  wrap.style.background = "white";
+  wrap.style.padding = "10px";
+  wrap.style.borderRadius = "8px";
+  wrap.style.margin = "10px 0";
   var p = document.createElement("p");
-  p.style.background = "white";
-  p.style.padding = "10px";
-  p.style.borderRadius = "8px";
   p.textContent = text;
-  document.getElementById("posts").prepend(p);
+  var likeBtn = document.createElement("button");
+  var count = 0;
+  likeBtn.textContent = "👍 লাইক (0)";
+  likeBtn.onclick = function() {
+    count = count + 1;
+    likeBtn.textContent = "👍 লাইক (" + count + ")";
+  };
+  wrap.appendChild(p);
+  wrap.appendChild(likeBtn);
+  document.getElementById("posts").prepend(wrap);
   box.value = "";
 }
 </script>
