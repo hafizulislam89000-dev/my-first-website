@@ -32,34 +32,34 @@
 <button onclick="addPost()">পোস্ট করুন</button>
 <div id="posts"></div>
 <script>
-function addPost() {
-  var box = document.getElementById("postBox");
-  var text = box.value.trim();
-  if (text === "") { return; }
+<script>
+var posts = [];
+try { posts = JSON.parse(localStorage.getItem("myPosts")) || []; } catch (e) { posts = []; }
+
+function saveAll() {
+  try { localStorage.setItem("myPosts", JSON.stringify(posts)); } catch (e) {}
+}
+
+function showPost(post) {
   var wrap = document.createElement("div");
   wrap.style.background = "white";
   wrap.style.padding = "10px";
   wrap.style.borderRadius = "8px";
   wrap.style.margin = "10px 0";
+
   var p = document.createElement("p");
-  p.textContent = text;
+  p.textContent = post.text;
+
   var likeBtn = document.createElement("button");
-  var count = 0;
-  likeBtn.textContent = "👍 লাইক (0)";
+  likeBtn.textContent = "👍 লাইক (" + post.likes + ")";
   likeBtn.onclick = function() {
-    count = count + 1;
-    likeBtn.textContent = "👍 লাইক (" + count + ")";
+    post.likes = post.likes + 1;
+    likeBtn.textContent = "👍 লাইক (" + post.likes + ")";
+    saveAll();
   };
+
   var commentList = document.createElement("div");
-  var commentBox = document.createElement("input");
-  commentBox.placeholder = "কমেন্ট লিখুন...";
-  commentBox.style.width = "60%";
-  commentBox.style.margin = "10px 5px 0";
-  var commentBtn = document.createElement("button");
-  commentBtn.textContent = "💬 কমেন্ট";
-  commentBtn.onclick = function() {
-    var c = commentBox.value.trim();
-    if (c === "") { return; }
+  function showComment(c) {
     var cp = document.createElement("p");
     cp.style.background = "#f0f0f0";
     cp.style.borderRadius = "6px";
@@ -67,16 +67,46 @@ function addPost() {
     cp.style.fontSize = "16px";
     cp.textContent = c;
     commentList.appendChild(cp);
+  }
+  for (var i = 0; i < post.comments.length; i++) { showComment(post.comments[i]); }
+
+  var commentBox = document.createElement("input");
+  commentBox.placeholder = "কমেন্ট লিখুন...";
+  commentBox.style.width = "60%";
+  commentBox.style.margin = "10px 5px 0";
+
+  var commentBtn = document.createElement("button");
+  commentBtn.textContent = "💬 কমেন্ট";
+  commentBtn.onclick = function() {
+    var c = commentBox.value.trim();
+    if (c === "") { return; }
+    post.comments.push(c);
+    showComment(c);
     commentBox.value = "";
+    saveAll();
   };
+
   wrap.appendChild(p);
   wrap.appendChild(likeBtn);
   wrap.appendChild(commentList);
   wrap.appendChild(commentBox);
   wrap.appendChild(commentBtn);
   document.getElementById("posts").prepend(wrap);
+}
+
+function addPost() {
+  var box = document.getElementById("postBox");
+  var text = box.value.trim();
+  if (text === "") { return; }
+  var post = { text: text, likes: 0, comments: [] };
+  posts.push(post);
+  showPost(post);
+  saveAll();
   box.value = "";
 }
+
+for (var j = 0; j < posts.length; j++) { showPost(posts[j]); }
+</script>
 </script>
 </body>
 </html>
