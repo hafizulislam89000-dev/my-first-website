@@ -50,8 +50,30 @@ function addPost() {
     count = count + 1;
     likeBtn.textContent = "👍 লাইক (" + count + ")";
   };
+  var commentList = document.createElement("div");
+  var commentBox = document.createElement("input");
+  commentBox.placeholder = "কমেন্ট লিখুন...";
+  commentBox.style.width = "60%";
+  commentBox.style.margin = "10px 5px 0";
+  var commentBtn = document.createElement("button");
+  commentBtn.textContent = "💬 কমেন্ট";
+  commentBtn.onclick = function() {
+    var c = commentBox.value.trim();
+    if (c === "") { return; }
+    var cp = document.createElement("p");
+    cp.style.background = "#f0f0f0";
+    cp.style.borderRadius = "6px";
+    cp.style.padding = "6px";
+    cp.style.fontSize = "16px";
+    cp.textContent = c;
+    commentList.appendChild(cp);
+    commentBox.value = "";
+  };
   wrap.appendChild(p);
   wrap.appendChild(likeBtn);
+  wrap.appendChild(commentList);
+  wrap.appendChild(commentBox);
+  wrap.appendChild(commentBtn);
   document.getElementById("posts").prepend(wrap);
   box.value = "";
 }
