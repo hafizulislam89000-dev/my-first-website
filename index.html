@@ -30,83 +30,100 @@
   <h2>আমার পোস্ট</h2>
   <textarea id="postBox" rows="3" style="width:90%;font-size:18px;" placeholder="কিছু লিখুন..."></textarea>
   <br>
-  <button onclick="addPost()">পোস্ট করুন</button>
+  <button id="postBtn">পোস্ট করুন</button>
   <div id="posts"></div>
 
-  <script>
-    var posts = [];
-    try { posts = JSON.parse(localStorage.getItem("myPosts")) || []; } catch (e) { posts = []; }
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, doc, updateDoc,
+      increment, arrayUnion, onSnapshot, query, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    function saveAll() {
-      try { localStorage.setItem("myPosts", JSON.stringify(posts)); } catch (e) {}
-    }
+    const firebaseConfig = {
+      apiKey: "AIzaSyBld6Fm-0x2vr25Ngqj7Ll5DZtAPgVMhIM",
+      authDomain: "my-social-app-b79c7.firebaseapp.com",
+      projectId: "my-social-app-b79c7",
+      storageBucket: "my-social-app-b79c7.firebasestorage.app",
+      messagingSenderId: "455749855891",
+      appId: "1:455749855891:web:0fce3e3a430e755bcffb66"
+    };
 
-    function showPost(post) {
-      var wrap = document.createElement("div");
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const postsRef = collection(db, "posts");
+
+    document.getElementById("postBtn").addEventListener("click", async function () {
+      const box = document.getElementById("postBox");
+      const text = box.value.trim();
+      if (text === "") { return; }
+      box.value = "";
+      try {
+        await addDoc(postsRef, {
+          text: text,
+          likes: 0,
+          comments: [],
+          createdAt: serverTimestamp()
+        });
+      } catch (e) {
+        alert("পোস্ট করা যায়নি। নেট বা Firebase নিয়ম দেখুন।");
+      }
+    });
+
+    function showPost(id, data) {
+      const wrap = document.createElement("div");
       wrap.style.background = "white";
       wrap.style.padding = "10px";
       wrap.style.borderRadius = "8px";
       wrap.style.margin = "10px 0";
 
-      var p = document.createElement("p");
-      p.textContent = post.text;
+      const p = document.createElement("p");
+      p.textContent = data.text;
 
-      var likeBtn = document.createElement("button");
-      likeBtn.textContent = "👍 লাইক (" + post.likes + ")";
-      likeBtn.onclick = function() {
-        post.likes = post.likes + 1;
-        likeBtn.textContent = "👍 লাইক (" + post.likes + ")";
-        saveAll();
-      };
+      const likeBtn = document.createElement("button");
+      likeBtn.textContent = "👍 লাইক (" + (data.likes || 0) + ")";
+      likeBtn.addEventListener("click", function () {
+        updateDoc(doc(db, "posts", id), { likes: increment(1) });
+      });
 
-      var commentList = document.createElement("div");
-      function showComment(c) {
-        var cp = document.createElement("p");
+      const commentList = document.createElement("div");
+      (data.comments || []).forEach(function (c) {
+        const cp = document.createElement("p");
         cp.style.background = "#f0f0f0";
         cp.style.borderRadius = "6px";
         cp.style.padding = "6px";
         cp.style.fontSize = "16px";
         cp.textContent = c;
         commentList.appendChild(cp);
-      }
-      for (var i = 0; i < post.comments.length; i++) { showComment(post.comments[i]); }
+      });
 
-      var commentBox = document.createElement("input");
+      const commentBox = document.createElement("input");
       commentBox.placeholder = "কমেন্ট লিখুন...";
       commentBox.style.width = "60%";
       commentBox.style.margin = "10px 5px 0";
 
-      var commentBtn = document.createElement("button");
+      const commentBtn = document.createElement("button");
       commentBtn.textContent = "💬 কমেন্ট";
-      commentBtn.onclick = function() {
-        var c = commentBox.value.trim();
+      commentBtn.addEventListener("click", function () {
+        const c = commentBox.value.trim();
         if (c === "") { return; }
-        post.comments.push(c);
-        showComment(c);
         commentBox.value = "";
-        saveAll();
-      };
+        updateDoc(doc(db, "posts", id), { comments: arrayUnion(c) });
+      });
 
       wrap.appendChild(p);
       wrap.appendChild(likeBtn);
       wrap.appendChild(commentList);
       wrap.appendChild(commentBox);
       wrap.appendChild(commentBtn);
-      document.getElementById("posts").prepend(wrap);
+      document.getElementById("posts").appendChild(wrap);
     }
 
-    function addPost() {
-      var box = document.getElementById("postBox");
-      var text = box.value.trim();
-      if (text === "") { return; }
-      var post = { text: text, likes: 0, comments: [] };
-      posts.push(post);
-      showPost(post);
-      saveAll();
-      box.value = "";
-    }
-
-    for (var j = 0; j < posts.length; j++) { showPost(posts[j]); }
+    const q = query(postsRef, orderBy("createdAt", "desc"));
+    onSnapshot(q, function (snapshot) {
+      document.getElementById("posts").innerHTML = "";
+      snapshot.forEach(function (d) { showPost(d.id, d.data()); });
+    });
   </script>
 </body>
 </html>
