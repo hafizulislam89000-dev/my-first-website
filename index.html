@@ -11,13 +11,10 @@
       text-align: center;
       padding: 40px 20px;
     }
-    h1 {
-      color: #0b5ed7;
-    }
-    p {
-      font-size: 20px;
-      color: #333;
-    }
+    h1 { color: #0b5ed7; }
+    p { font-size: 20px; color: #333; }
+    .author { font-size: 15px; color: #0b5ed7; font-weight: bold; margin: 0 0 4px; }
+    .time { font-size: 13px; color: #777; margin: 0 0 8px; }
   </style>
 </head>
 <body>
@@ -28,13 +25,24 @@
   <a href="https://www.facebook.com/profile.php?id=61573849912099"><button>আমার ফেসবুক পেজ</button></a>
 
   <h2>আমার পোস্ট</h2>
-  <textarea id="postBox" rows="3" style="width:90%;font-size:18px;" placeholder="কিছু লিখুন..."></textarea>
+  <div id="authArea">
+    <button id="loginBtn">গুগল দিয়ে লগইন</button>
+    <span id="userName" style="display:none;font-size:18px;"></span>
+    <button id="logoutBtn" style="display:none;">লগআউট</button>
+  </div>
   <br>
-  <button id="postBtn">পোস্ট করুন</button>
+  <div id="postArea" style="display:none;">
+    <textarea id="postBox" rows="3" style="width:90%;font-size:18px;" placeholder="কিছু লিখুন..."></textarea>
+    <br>
+    <button id="postBtn">পোস্ট করুন</button>
+  </div>
   <div id="posts"></div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       getFirestore, collection, addDoc, doc, updateDoc,
       increment, arrayUnion, onSnapshot, query, orderBy, serverTimestamp
@@ -50,10 +58,35 @@
     };
 
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
     const postsRef = collection(db, "posts");
+    let currentUser = null;
+
+    document.getElementById("loginBtn").addEventListener("click", async function () {
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      } catch (e) {
+        alert("লগইন করা যায়নি। আবার চেষ্টা করুন।");
+      }
+    });
+    document.getElementById("logoutBtn").addEventListener("click", function () {
+      signOut(auth);
+    });
+
+    onAuthStateChanged(auth, function (user) {
+      currentUser = user;
+      const loggedIn = !!user;
+      document.getElementById("loginBtn").style.display = loggedIn ? "none" : "inline";
+      document.getElementById("logoutBtn").style.display = loggedIn ? "inline" : "none";
+      document.getElementById("userName").style.display = loggedIn ? "inline" : "none";
+      document.getElementById("postArea").style.display = loggedIn ? "block" : "none";
+      document.getElementById("userName").textContent = loggedIn ? ("👤 " + (user.displayName || "ব্যবহারকারী") + " ") : "";
+      renderPosts();
+    });
 
     document.getElementById("postBtn").addEventListener("click", async function () {
+      if (!currentUser) { alert("আগে লগইন করুন।"); return; }
       const box = document.getElementById("postBox");
       const text = box.value.trim();
       if (text === "") { return; }
@@ -63,12 +96,19 @@
           text: text,
           likes: 0,
           comments: [],
+          authorName: currentUser.displayName || "ব্যবহারকারী",
+          authorId: currentUser.uid,
           createdAt: serverTimestamp()
         });
       } catch (e) {
-        alert("পোস্ট করা যায়নি। নেট বা Firebase নিয়ম দেখুন।");
+        alert("পোস্ট করা যায়নি।");
       }
     });
+
+    function formatTime(ts) {
+      if (!ts || !ts.toDate) { return ""; }
+      return ts.toDate().toLocaleString("bn-BD");
+    }
 
     function showPost(id, data) {
       const wrap = document.createElement("div");
@@ -77,12 +117,19 @@
       wrap.style.borderRadius = "8px";
       wrap.style.margin = "10px 0";
 
+      const a = document.createElement("p");
+      a.className = "author";
+      a.textContent = data.authorName || "অজানা";
+      const t = document.createElement("p");
+      t.className = "time";
+      t.textContent = formatTime(data.createdAt);
       const p = document.createElement("p");
       p.textContent = data.text;
 
       const likeBtn = document.createElement("button");
       likeBtn.textContent = "👍 লাইক (" + (data.likes || 0) + ")";
       likeBtn.addEventListener("click", function () {
+        if (!currentUser) { alert("আগে লগইন করুন।"); return; }
         updateDoc(doc(db, "posts", id), { likes: increment(1) });
       });
 
@@ -97,33 +144,44 @@
         commentList.appendChild(cp);
       });
 
-      const commentBox = document.createElement("input");
-      commentBox.placeholder = "কমেন্ট লিখুন...";
-      commentBox.style.width = "60%";
-      commentBox.style.margin = "10px 5px 0";
-
-      const commentBtn = document.createElement("button");
-      commentBtn.textContent = "💬 কমেন্ট";
-      commentBtn.addEventListener("click", function () {
-        const c = commentBox.value.trim();
-        if (c === "") { return; }
-        commentBox.value = "";
-        updateDoc(doc(db, "posts", id), { comments: arrayUnion(c) });
-      });
-
+      wrap.appendChild(a);
+      wrap.appendChild(t);
       wrap.appendChild(p);
       wrap.appendChild(likeBtn);
       wrap.appendChild(commentList);
-      wrap.appendChild(commentBox);
-      wrap.appendChild(commentBtn);
+
+      if (currentUser) {
+        const commentBox = document.createElement("input");
+        commentBox.placeholder = "কমেন্ট লিখুন...";
+        commentBox.style.width = "60%";
+        commentBox.style.margin = "10px 5px 0";
+        const commentBtn = document.createElement("button");
+        commentBtn.textContent = "💬 কমেন্ট";
+        commentBtn.addEventListener("click", function () {
+          const c = commentBox.value.trim();
+          if (c === "") { return; }
+          commentBox.value = "";
+          const name = currentUser.displayName || "ব্যবহারকারী";
+          updateDoc(doc(db, "posts", id), { comments: arrayUnion(name + ": " + c) });
+        });
+        wrap.appendChild(commentBox);
+        wrap.appendChild(commentBtn);
+      }
       document.getElementById("posts").appendChild(wrap);
+    }
+
+    let lastSnapshot = null;
+    function renderPosts() {
+      if (!lastSnapshot) { return; }
+      document.getElementById("posts").innerHTML = "";
+      lastSnapshot.forEach(function (d) { showPost(d.id, d.data()); });
     }
 
     const q = query(postsRef, orderBy("createdAt", "desc"));
     onSnapshot(q, function (snapshot) {
-      document.getElementById("posts").innerHTML = "";
-      snapshot.forEach(function (d) { showPost(d.id, d.data()); });
+      lastSnapshot = snapshot;
+      renderPosts();
     });
   </script>
 </body>
-</html>
+  </html>
