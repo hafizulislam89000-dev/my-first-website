@@ -3,40 +3,113 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>আমার প্রথম ওয়েবসাইট</title>
+  <title>আমার সোশ্যাল সাইট</title>
   <style>
+    * { box-sizing: border-box; }
     body {
       font-family: Arial, sans-serif;
-      background-color: #e8f4fd;
-      text-align: center;
-      padding: 40px 20px;
+      background: #f0f2f5;
+      margin: 0;
+      color: #1c1e21;
     }
-    h1 { color: #0b5ed7; }
-    p { font-size: 20px; color: #333; }
-    .author { font-size: 15px; color: #0b5ed7; font-weight: bold; margin: 0 0 4px; }
-    .time { font-size: 13px; color: #777; margin: 0 0 8px; }
+    header {
+      background: #1877f2;
+      color: white;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 24px; color: white; }
+    #authArea { display: flex; align-items: center; gap: 8px; }
+    #userPhoto { width: 32px; height: 32px; border-radius: 50%; display: none; }
+    #userName { font-size: 14px; display: none; }
+    .container { max-width: 600px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: white;
+      border-radius: 10px;
+      padding: 14px;
+      margin: 12px 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+      text-align: left;
+    }
+    .intro { text-align: center; }
+    .intro img { max-width: 100%; border-radius: 10px; }
+    .intro p { font-size: 16px; margin: 8px 0; }
+    textarea {
+      width: 100%;
+      font-size: 17px;
+      border: 1px solid #ccd0d5;
+      border-radius: 10px;
+      padding: 10px;
+      background: #f0f2f5;
+      resize: vertical;
+    }
+    button {
+      background: #1877f2;
+      color: white;
+      border: none;
+      border-radius: 20px;
+      padding: 8px 16px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button.light { background: #e4e6eb; color: #1c1e21; }
+    #loginBtn { background: white; color: #1877f2; font-weight: bold; }
+    #logoutBtn { background: #e4e6eb; color: #1c1e21; }
+    .postHead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .postHead img { width: 40px; height: 40px; border-radius: 50%; background: #ccd0d5; }
+    .author { font-size: 15px; font-weight: bold; margin: 0; }
+    .time { font-size: 12px; color: #65676b; margin: 0; }
+    .postText { font-size: 18px; margin: 8px 0 12px; line-height: 1.5; white-space: pre-wrap; }
+    .actions { display: flex; gap: 8px; border-top: 1px solid #ced0d4; padding-top: 8px; }
+    .comment {
+      background: #f0f2f5;
+      border-radius: 14px;
+      padding: 6px 12px;
+      margin: 6px 0;
+      font-size: 15px;
+    }
+    .commentRow { display: flex; gap: 6px; margin-top: 8px; }
+    .commentRow input {
+      flex: 1;
+      border: 1px solid #ccd0d5;
+      border-radius: 20px;
+      padding: 8px 12px;
+      font-size: 15px;
+      background: #f0f2f5;
+    }
   </style>
 </head>
 <body>
-  <h1>স্বাগতম!</h1>
-  <img src="file_0000000048608211a60db6eeb1e37829.png" alt="আমার ব্যানার" style="max-width:100%;">
-  <p>এটি আমার প্রথম ওয়েবসাইট।</p>
-  <p>আমি হাফিজুল ইসলাম, আমি ওয়েবসাইট বানানো শিখছি।</p>
-  <a href="https://www.facebook.com/profile.php?id=61573849912099"><button>আমার ফেসবুক পেজ</button></a>
+  <header>
+    <h1>আমার সাইট</h1>
+    <div id="authArea">
+      <img id="userPhoto" alt="">
+      <span id="userName"></span>
+      <button id="loginBtn">গুগল দিয়ে লগইন</button>
+      <button id="logoutBtn" style="display:none;">লগআউট</button>
+    </div>
+  </header>
 
-  <h2>আমার পোস্ট</h2>
-  <div id="authArea">
-    <button id="loginBtn">গুগল দিয়ে লগইন</button>
-    <span id="userName" style="display:none;font-size:18px;"></span>
-    <button id="logoutBtn" style="display:none;">লগআউট</button>
+  <div class="container">
+    <div class="card intro">
+      <img src="file_0000000048608211a60db6eeb1e37829.png" alt="আমার ব্যানার">
+      <p>আমি হাফিজুল ইসলাম, আমি ওয়েবসাইট বানানো শিখছি।</p>
+      <a href="https://www.facebook.com/profile.php?id=61573849912099"><button>আমার ফেসবুক পেজ</button></a>
+    </div>
+
+    <div class="card" id="postArea" style="display:none;">
+      <textarea id="postBox" rows="3" placeholder="আপনার মনে কী চলছে?"></textarea>
+      <div style="margin-top:8px; text-align:right;">
+        <button id="postBtn">পোস্ট করুন</button>
+      </div>
+    </div>
+
+    <div id="loginNote" class="card" style="text-align:center;">পোস্ট, লাইক বা কমেন্ট করতে লগইন করুন।</div>
+
+    <div id="posts"></div>
   </div>
-  <br>
-  <div id="postArea" style="display:none;">
-    <textarea id="postBox" rows="3" style="width:90%;font-size:18px;" placeholder="কিছু লিখুন..."></textarea>
-    <br>
-    <button id="postBtn">পোস্ট করুন</button>
-  </div>
-  <div id="posts"></div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -77,11 +150,20 @@
     onAuthStateChanged(auth, function (user) {
       currentUser = user;
       const loggedIn = !!user;
-      document.getElementById("loginBtn").style.display = loggedIn ? "none" : "inline";
-      document.getElementById("logoutBtn").style.display = loggedIn ? "inline" : "none";
-      document.getElementById("userName").style.display = loggedIn ? "inline" : "none";
+      document.getElementById("loginBtn").style.display = loggedIn ? "none" : "inline-block";
+      document.getElementById("logoutBtn").style.display = loggedIn ? "inline-block" : "none";
       document.getElementById("postArea").style.display = loggedIn ? "block" : "none";
-      document.getElementById("userName").textContent = loggedIn ? ("👤 " + (user.displayName || "ব্যবহারকারী") + " ") : "";
+      document.getElementById("loginNote").style.display = loggedIn ? "none" : "block";
+      const nameEl = document.getElementById("userName");
+      const photoEl = document.getElementById("userPhoto");
+      nameEl.style.display = loggedIn ? "inline" : "none";
+      nameEl.textContent = loggedIn ? (user.displayName || "ব্যবহারকারী") : "";
+      if (loggedIn && user.photoURL) {
+        photoEl.src = user.photoURL;
+        photoEl.style.display = "inline-block";
+      } else {
+        photoEl.style.display = "none";
+      }
       renderPosts();
     });
 
@@ -97,6 +179,7 @@
           likes: 0,
           comments: [],
           authorName: currentUser.displayName || "ব্যবহারকারী",
+          authorPhoto: currentUser.photoURL || "",
           authorId: currentUser.uid,
           createdAt: serverTimestamp()
         });
@@ -111,52 +194,60 @@
     }
 
     function showPost(id, data) {
-      const wrap = document.createElement("div");
-      wrap.style.background = "white";
-      wrap.style.padding = "10px";
-      wrap.style.borderRadius = "8px";
-      wrap.style.margin = "10px 0";
+      const card = document.createElement("div");
+      card.className = "card";
 
+      const head = document.createElement("div");
+      head.className = "postHead";
+      const pic = document.createElement("img");
+      if (data.authorPhoto) { pic.src = data.authorPhoto; }
+      const info = document.createElement("div");
       const a = document.createElement("p");
       a.className = "author";
       a.textContent = data.authorName || "অজানা";
       const t = document.createElement("p");
       t.className = "time";
       t.textContent = formatTime(data.createdAt);
+      info.appendChild(a);
+      info.appendChild(t);
+      head.appendChild(pic);
+      head.appendChild(info);
+
       const p = document.createElement("p");
+      p.className = "postText";
       p.textContent = data.text;
 
+      const actions = document.createElement("div");
+      actions.className = "actions";
       const likeBtn = document.createElement("button");
+      likeBtn.className = "light";
       likeBtn.textContent = "👍 লাইক (" + (data.likes || 0) + ")";
       likeBtn.addEventListener("click", function () {
         if (!currentUser) { alert("আগে লগইন করুন।"); return; }
         updateDoc(doc(db, "posts", id), { likes: increment(1) });
       });
+      actions.appendChild(likeBtn);
 
       const commentList = document.createElement("div");
       (data.comments || []).forEach(function (c) {
-        const cp = document.createElement("p");
-        cp.style.background = "#f0f0f0";
-        cp.style.borderRadius = "6px";
-        cp.style.padding = "6px";
-        cp.style.fontSize = "16px";
+        const cp = document.createElement("div");
+        cp.className = "comment";
         cp.textContent = c;
         commentList.appendChild(cp);
       });
 
-      wrap.appendChild(a);
-      wrap.appendChild(t);
-      wrap.appendChild(p);
-      wrap.appendChild(likeBtn);
-      wrap.appendChild(commentList);
+      card.appendChild(head);
+      card.appendChild(p);
+      card.appendChild(actions);
+      card.appendChild(commentList);
 
       if (currentUser) {
+        const row = document.createElement("div");
+        row.className = "commentRow";
         const commentBox = document.createElement("input");
         commentBox.placeholder = "কমেন্ট লিখুন...";
-        commentBox.style.width = "60%";
-        commentBox.style.margin = "10px 5px 0";
         const commentBtn = document.createElement("button");
-        commentBtn.textContent = "💬 কমেন্ট";
+        commentBtn.textContent = "পাঠান";
         commentBtn.addEventListener("click", function () {
           const c = commentBox.value.trim();
           if (c === "") { return; }
@@ -164,10 +255,11 @@
           const name = currentUser.displayName || "ব্যবহারকারী";
           updateDoc(doc(db, "posts", id), { comments: arrayUnion(name + ": " + c) });
         });
-        wrap.appendChild(commentBox);
-        wrap.appendChild(commentBtn);
+        row.appendChild(commentBox);
+        row.appendChild(commentBtn);
+        card.appendChild(row);
       }
-      document.getElementById("posts").appendChild(wrap);
+      document.getElementById("posts").appendChild(card);
     }
 
     let lastSnapshot = null;
@@ -184,4 +276,4 @@
     });
   </script>
 </body>
-  </html>
+      </html>
