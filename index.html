@@ -55,6 +55,7 @@
       cursor: pointer;
     }
     button.light { background: #e4e6eb; color: #1c1e21; }
+    button.liked { background: #1877f2; color: white; }
     button.danger { background: #fde8e8; color: #c0392b; margin-left: auto; }
     #loginBtn { background: white; color: #1877f2; font-weight: bold; }
     #logoutBtn { background: #e4e6eb; color: #1c1e21; }
@@ -119,7 +120,7 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       getFirestore, collection, addDoc, doc, updateDoc, deleteDoc,
-      increment, arrayUnion, onSnapshot, query, orderBy, serverTimestamp
+      increment, arrayUnion, arrayRemove, onSnapshot, query, orderBy, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -178,6 +179,7 @@
         await addDoc(postsRef, {
           text: text,
           likes: 0,
+          likedBy: [],
           comments: [],
           authorName: currentUser.displayName || "ব্যবহারকারী",
           authorPhoto: currentUser.photoURL || "",
@@ -220,12 +222,31 @@
 
       const actions = document.createElement("div");
       actions.className = "actions";
+
+      const likedBy = data.likedBy || [];
+      const iLiked = !!currentUser && likedBy.includes(currentUser.uid);
       const likeBtn = document.createElement("button");
-      likeBtn.className = "light";
+      likeBtn.className = iLiked ? "liked" : "light";
       likeBtn.textContent = "👍 লাইক (" + (data.likes || 0) + ")";
-      likeBtn.addEventListener("click", function () {
+      likeBtn.addEventListener("click", async function () {
         if (!currentUser) { alert("আগে লগইন করুন।"); return; }
-        updateDoc(doc(db, "posts", id), { likes: increment(1) });
+        likeBtn.disabled = true;
+        try {
+          if (iLiked) {
+            await updateDoc(doc(db, "posts", id), {
+              likedBy: arrayRemove(currentUser.uid),
+              likes: increment(-1)
+            });
+          } else {
+            await updateDoc(doc(db, "posts", id), {
+              likedBy: arrayUnion(currentUser.uid),
+              likes: increment(1)
+            });
+          }
+        } catch (e) {
+          alert("লাইক দেওয়া যায়নি।");
+        }
+        likeBtn.disabled = false;
       });
       actions.appendChild(likeBtn);
 
@@ -292,4 +313,4 @@
     });
   </script>
 </body>
-</html>
+                                       </html>
