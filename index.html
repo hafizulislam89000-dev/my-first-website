@@ -55,6 +55,7 @@
       cursor: pointer;
     }
     button.light { background: #e4e6eb; color: #1c1e21; }
+    button.danger { background: #fde8e8; color: #c0392b; margin-left: auto; }
     #loginBtn { background: white; color: #1877f2; font-weight: bold; }
     #logoutBtn { background: #e4e6eb; color: #1c1e21; }
     .postHead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -117,7 +118,7 @@
       getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getFirestore, collection, addDoc, doc, updateDoc,
+      getFirestore, collection, addDoc, doc, updateDoc, deleteDoc,
       increment, arrayUnion, onSnapshot, query, orderBy, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -228,6 +229,21 @@
       });
       actions.appendChild(likeBtn);
 
+      if (currentUser && data.authorId && data.authorId === currentUser.uid) {
+        const delBtn = document.createElement("button");
+        delBtn.className = "danger";
+        delBtn.textContent = "🗑 মুছুন";
+        delBtn.addEventListener("click", async function () {
+          if (!confirm("এই পোস্টটি মুছে ফেলবেন?")) { return; }
+          try {
+            await deleteDoc(doc(db, "posts", id));
+          } catch (e) {
+            alert("মোছা যায়নি।");
+          }
+        });
+        actions.appendChild(delBtn);
+      }
+
       const commentList = document.createElement("div");
       (data.comments || []).forEach(function (c) {
         const cp = document.createElement("div");
@@ -276,4 +292,4 @@
     });
   </script>
 </body>
-      </html>
+</html>
