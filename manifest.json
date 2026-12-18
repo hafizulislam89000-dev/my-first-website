@@ -1,6 +1,6 @@
 {
-  "name": "আমার সাইট",
-  "short_name": "আমার সাইট",
+  "name": "Hafizul Social",
+  "short_name": "Hafizul Social",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
