@@ -332,5 +332,77 @@ actions.appendChild(shareBtn);
       renderPosts();
     });
   </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const auth = getAuth(getApp());
+const fieldStyle = "width:100%;padding:10px;border:1px solid #ccd0d5;border-radius:10px;margin-bottom:8px;font-size:16px;background:#f0f2f5;";
+
+const card = document.createElement("div");
+card.className = "card";
+card.style.display = "none";
+card.innerHTML =
+  '<h3 id="emTitle" style="margin:0 0 10px">ইমেইল দিয়ে লগইন</h3>' +
+  '<input id="emName" placeholder="আপনার নাম" style="display:none;' + fieldStyle + '">' +
+  '<input id="emEmail" type="email" placeholder="ইমেইল" style="' + fieldStyle + '">' +
+  '<input id="emPass" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" style="' + fieldStyle + '">' +
+  '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+  '<button id="emGo">লগইন</button>' +
+  '<button id="emSwitch" class="light">নতুন অ্যাকাউন্ট খুলুন</button>' +
+  '</div>';
+document.getElementById("loginNote").after(card);
+
+let isSignup = false;
+const emTitle = document.getElementById("emTitle");
+const emName = document.getElementById("emName");
+const emEmail = document.getElementById("emEmail");
+const emPass = document.getElementById("emPass");
+const emGo = document.getElementById("emGo");
+const emSwitch = document.getElementById("emSwitch");
+
+emSwitch.addEventListener("click", function () {
+  isSignup = !isSignup;
+  emTitle.textContent = isSignup ? "নতুন অ্যাকাউন্ট খুলুন" : "ইমেইল দিয়ে লগইন";
+  emName.style.display = isSignup ? "block" : "none";
+  emGo.textContent = isSignup ? "অ্যাকাউন্ট খুলুন" : "লগইন";
+  emSwitch.textContent = isSignup ? "আগে থেকেই অ্যাকাউন্ট আছে" : "নতুন অ্যাকাউন্ট খুলুন";
+});
+
+function errorText(code) {
+  if (code === "auth/email-already-in-use") { return "এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা আছে।"; }
+  if (code === "auth/weak-password") { return "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন।"; }
+  if (code === "auth/invalid-email") { return "ইমেইলটি ঠিক নয়।"; }
+  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") { return "ইমেইল বা পাসওয়ার্ড ভুল।"; }
+  return "কাজটি করা যায়নি। আবার চেষ্টা করুন।";
+}
+
+emGo.addEventListener("click", async function () {
+  const email = emEmail.value.trim();
+  const pass = emPass.value;
+  const name = emName.value.trim();
+  if (email === "" || pass === "") { alert("ইমেইল ও পাসওয়ার্ড লিখুন।"); return; }
+  if (isSignup && name === "") { alert("আপনার নাম লিখুন।"); return; }
+  emGo.disabled = true;
+  try {
+    if (isSignup) {
+      const cred = await createUserWithEmailAndPassword(auth, email, pass);
+      await updateProfile(cred.user, { displayName: name });
+      const nameEl = document.getElementById("userName");
+      if (nameEl) { nameEl.textContent = name; }
+    } else {
+      await signInWithEmailAndPassword(auth, email, pass);
+    }
+    emPass.value = "";
+  } catch (e) {
+    alert(errorText(e.code));
+  }
+  emGo.disabled = false;
+});
+
+onAuthStateChanged(auth, function (user) {
+  card.style.display = user ? "none" : "block";
+});
+</script>
 </body>
                                        </html>
