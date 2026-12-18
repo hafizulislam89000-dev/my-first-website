@@ -253,6 +253,22 @@
         likeBtn.disabled = false;
       });
       actions.appendChild(likeBtn);
+      const shareBtn = document.createElement("button");
+shareBtn.className = "light";
+shareBtn.textContent = "↗ শেয়ার";
+shareBtn.addEventListener("click", async function () {
+  const url = location.href.split("?")[0];
+  const shareData = { title: "Hafizul Social", text: (data.text || "").slice(0, 100), url: url };
+  try {
+    if (navigator.share) {
+      await navigator.share(shareData);
+    } else {
+      await navigator.clipboard.writeText(url);
+      alert("লিংক কপি হয়েছে।");
+    }
+  } catch (e) {}
+});
+actions.appendChild(shareBtn);
 
       if (currentUser && data.authorId && data.authorId === currentUser.uid) {
         const delBtn = document.createElement("button");
