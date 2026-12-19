@@ -404,5 +404,127 @@ onAuthStateChanged(auth, function (user) {
   card.style.display = user ? "none" : "block";
 });
 </script>
+  <script type="module">
+const CLOUD_NAME = "u9oiomeo";
+const UPLOAD_PRESET = "hafizul_social";
+const MAX_IMAGE_MB = 10;
+const MAX_VIDEO_MB = 50;
+
+window.pendingMedia = null;
+
+const postBox = document.getElementById("postBox");
+const postBtn = document.getElementById("postBtn");
+
+const bar = document.createElement("div");
+bar.style.cssText = "margin:8px 0;";
+const pickBtn = document.createElement("button");
+pickBtn.type = "button";
+pickBtn.className = "light";
+pickBtn.textContent = "📎 ছবি/ভিডিও";
+const fileInput = document.createElement("input");
+fileInput.type = "file";
+fileInput.accept = "image/*,video/*";
+fileInput.style.display = "none";
+const statusEl = document.createElement("div");
+statusEl.style.cssText = "font-size:14px;color:#65676b;margin-top:6px;";
+const preview = document.createElement("div");
+bar.appendChild(pickBtn);
+bar.appendChild(fileInput);
+bar.appendChild(statusEl);
+bar.appendChild(preview);
+postBox.after(bar);
+
+window.clearPending = function () {
+  window.pendingMedia = null;
+  preview.innerHTML = "";
+  statusEl.textContent = "";
+  fileInput.value = "";
+  postBtn.disabled = false;
+};
+
+pickBtn.addEventListener("click", function () {
+  fileInput.click();
+});
+
+function showPreview(url, type) {
+  preview.innerHTML = "";
+  const el = document.createElement(type === "video" ? "video" : "img");
+  el.src = url;
+  if (type === "video") {
+    el.controls = true;
+    el.playsInline = true;
+  }
+  el.style.cssText = "display:block;max-width:100%;max-height:220px;border-radius:10px;margin-top:8px;background:#000;";
+  const rm = document.createElement("button");
+  rm.type = "button";
+  rm.className = "light";
+  rm.textContent = "✕ বাদ দিন";
+  rm.style.marginTop = "6px";
+  rm.addEventListener("click", window.clearPending);
+  preview.appendChild(el);
+  preview.appendChild(rm);
+}
+
+fileInput.addEventListener("change", function () {
+  const file = fileInput.files[0];
+  if (!file) { return; }
+  const isVideo = file.type.indexOf("video/") === 0;
+  const isImage = file.type.indexOf("image/") === 0;
+  if (!isVideo && !isImage) {
+    alert("শুধু ছবি বা ভিডিও দিন।");
+    fileInput.value = "";
+    return;
+  }
+  const maxMB = isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB;
+  if (file.size > maxMB * 1024 * 1024) {
+    alert("ফাইলটি বড়। ছবি সর্বোচ্চ " + MAX_IMAGE_MB + " MB, ভিডিও সর্বোচ্চ " + MAX_VIDEO_MB + " MB।");
+    fileInput.value = "";
+    return;
+  }
+
+  window.pendingMedia = null;
+  preview.innerHTML = "";
+  postBtn.disabled = true;
+  statusEl.textContent = "আপলোড হচ্ছে... 0%";
+
+  const form = new FormData();
+  form.append("file", file);
+  form.append("upload_preset", UPLOAD_PRESET);
+
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "https://api.cloudinary.com/v1_1/" + CLOUD_NAME + "/auto/upload");
+  xhr.upload.onprogress = function (e) {
+    if (e.lengthComputable) {
+      statusEl.textContent = "আপলোড হচ্ছে... " + Math.round((e.loaded / e.total) * 100) + "%";
+    }
+  };
+  xhr.onload = function () {
+    let res = {};
+    try { res = JSON.parse(xhr.responseText); } catch (err) {}
+    if (xhr.status === 200 && res.secure_url) {
+      const type = res.resource_type === "video" ? "video" : "image";
+      let url = res.secure_url;
+      if (type === "image") {
+        url = url.replace("/upload/", "/upload/f_auto,q_auto/");
+      }
+      window.pendingMedia = { url: url, type: type };
+      statusEl.textContent = "✅ আপলোড হয়েছে। এখন পোস্ট করুন।";
+      showPreview(url, type);
+    } else {
+      statusEl.textContent = "";
+      alert("আপলোড করা যায়নি। আবার চেষ্টা করুন।");
+      fileInput.value = "";
+    }
+    postBtn.disabled = false;
+  };
+  xhr.onerror = function () {
+    statusEl.textContent = "";
+    alert("ইন্টারনেটে সমস্যা। আবার চেষ্টা করুন।");
+    fileInput.value = "";
+    postBtn.disabled = false;
+  };
+  xhr.send(form);
+});
+</script>
 </body>
                                        </html>
