@@ -1004,5 +1004,61 @@ soundBtn.addEventListener("click", function () {
   soundBtn.textContent = soundOff ? "🔇 শব্দ বন্ধ" : "🔊 শব্দ চালু";
 });
   </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const auth = getAuth(getApp());
+
+const btn = document.createElement("button");
+btn.textContent = "📷 ছবি বদলাও";
+btn.className = "light";
+btn.style.cssText = "display:none;margin-left:6px;";
+
+const picker = document.createElement("input");
+picker.type = "file";
+picker.accept = "image/*";
+picker.style.display = "none";
+
+const area = document.getElementById("authArea") || document.body;
+area.appendChild(btn);
+area.appendChild(picker);
+
+onAuthStateChanged(auth, function (u) {
+  btn.style.display = u ? "inline-block" : "none";
+});
+
+btn.addEventListener("click", function () {
+  picker.value = "";
+  picker.click();
+});
+
+picker.addEventListener("change", async function () {
+  const f = picker.files && picker.files[0];
+  if (!f) { return; }
+  if (!auth.currentUser) { alert("আগে লগইন করুন।"); return; }
+  if (f.size > 10 * 1024 * 1024) { alert("ছবি ১০ MB এর বেশি হতে পারবে না।"); return; }
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "আপলোড হচ্ছে...";
+  try {
+    const fd = new FormData();
+    fd.append("file", f);
+    fd.append("upload_preset", "hafizul_social");
+    const res = await fetch("https://api.cloudinary.com/v1_1/u9oiomeo/image/upload", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!data.secure_url) { throw new Error("upload failed"); }
+    const url = data.secure_url.replace("/upload/", "/upload/c_fill,g_face,w_200,h_200,f_auto,q_auto/");
+    await updateProfile(auth.currentUser, { photoURL: url });
+    const ph = document.getElementById("userPhoto");
+    if (ph) { ph.src = url; ph.style.display = "inline-block"; }
+    alert("প্রোফাইল ছবি বদলে গেছে। এখন থেকে নতুন পোস্টে এই ছবি দেখাবে।");
+  } catch (e) {
+    alert("ছবি বদলানো যায়নি। আবার চেষ্টা করুন।");
+  }
+  btn.disabled = false;
+  btn.textContent = old;
+});
+</script>
 </body>
                                        </html>
