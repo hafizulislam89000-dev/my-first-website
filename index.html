@@ -543,5 +543,138 @@ fileInput.addEventListener("change", function () {
   xhr.send(form);
 });
 </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, query, orderBy, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const db = getFirestore(getApp());
+let soundOff = true;
+let observer = null;
+
+const openBtn = document.createElement("button");
+openBtn.textContent = "🎬 শর্ট ভিডিও";
+openBtn.style.cssText = "position:fixed;right:16px;bottom:20px;z-index:900;box-shadow:0 2px 8px rgba(0,0,0,0.35);";
+document.body.appendChild(openBtn);
+
+const overlay = document.createElement("div");
+overlay.style.cssText = "display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;background:#000;";
+
+const feed = document.createElement("div");
+feed.style.cssText = "height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;";
+
+const closeBtn = document.createElement("button");
+closeBtn.textContent = "✕ বন্ধ";
+closeBtn.className = "light";
+closeBtn.style.cssText = "position:absolute;top:14px;left:14px;z-index:1010;";
+
+const soundBtn = document.createElement("button");
+soundBtn.textContent = "🔇 শব্দ বন্ধ";
+soundBtn.className = "light";
+soundBtn.style.cssText = "position:absolute;top:14px;right:14px;z-index:1010;";
+
+overlay.appendChild(feed);
+overlay.appendChild(closeBtn);
+overlay.appendChild(soundBtn);
+document.body.appendChild(overlay);
+
+function allVideos() {
+  return feed.querySelectorAll("video");
+}
+
+function message(text) {
+  feed.innerHTML = "";
+  const m = document.createElement("p");
+  m.textContent = text;
+  m.style.cssText = "color:#fff;text-align:center;margin-top:40vh;font-size:18px;padding:0 20px;";
+  feed.appendChild(m);
+}
+
+function buildItem(x) {
+  const item = document.createElement("div");
+  item.style.cssText = "height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;background:#000;";
+
+  const v = document.createElement("video");
+  v.src = x.mediaUrl;
+  v.loop = true;
+  v.playsInline = true;
+  v.muted = soundOff;
+  v.preload = "metadata";
+  v.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000;";
+  v.addEventListener("click", function () {
+    if (v.paused) { v.play().catch(function () {}); } else { v.pause(); }
+  });
+
+  const info = document.createElement("div");
+  info.style.cssText = "position:absolute;left:16px;right:16px;bottom:28px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.9);pointer-events:none;";
+  const who = document.createElement("div");
+  who.textContent = x.authorName || "অজানা";
+  who.style.cssText = "font-weight:bold;font-size:17px;";
+  info.appendChild(who);
+  if (x.text && x.text !== "🎬" && x.text !== "📷") {
+    const cap = document.createElement("div");
+    cap.textContent = x.text;
+    cap.style.cssText = "font-size:15px;margin-top:4px;";
+    info.appendChild(cap);
+  }
+
+  item.appendChild(v);
+  item.appendChild(info);
+  return item;
+}
+
+async function loadFeed() {
+  message("লোড হচ্ছে...");
+  try {
+    const snap = await getDocs(query(collection(db, "posts"), orderBy("createdAt", "desc")));
+    const items = [];
+    snap.forEach(function (d) {
+      const x = d.data();
+      if (x.mediaType === "video" && x.mediaUrl) { items.push(x); }
+    });
+    if (items.length === 0) { message("এখনো কোনো ভিডিও নেই।"); return; }
+    feed.innerHTML = "";
+    if (observer) { observer.disconnect(); }
+    observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        const v = e.target.querySelector("video");
+        if (!v) { return; }
+        if (e.isIntersecting && e.intersectionRatio >= 0.7) {
+          v.muted = soundOff;
+          v.play().catch(function () {});
+        } else {
+          v.pause();
+        }
+      });
+    }, { root: feed, threshold: [0, 0.7] });
+    items.forEach(function (x) {
+      const el = buildItem(x);
+      feed.appendChild(el);
+      observer.observe(el);
+    });
+  } catch (e) {
+    message("ভিডিও লোড করা যায়নি। আবার চেষ্টা করুন।");
+  }
+}
+
+openBtn.addEventListener("click", function () {
+  overlay.style.display = "block";
+  document.body.style.overflow = "hidden";
+  loadFeed();
+});
+
+closeBtn.addEventListener("click", function () {
+  allVideos().forEach(function (v) { v.pause(); });
+  if (observer) { observer.disconnect(); }
+  feed.innerHTML = "";
+  overlay.style.display = "none";
+  document.body.style.overflow = "";
+});
+
+soundBtn.addEventListener("click", function () {
+  soundOff = !soundOff;
+  allVideos().forEach(function (v) { v.muted = soundOff; });
+  soundBtn.textContent = soundOff ? "🔇 শব্দ বন্ধ" : "🔊 শব্দ চালু";
+});
+</script>
 </body>
                                        </html>
