@@ -184,10 +184,10 @@ if (window.clearPending) { window.clearPending(); }
       box.value = "";
       try {
         await addDoc(postsRef, {
-          
-          likes:text: text || (media && media.type === "video" ? "🎬" : "📷"),
+          text: text || (media && media.type === "video" ? "🎬" : "📷"),
 mediaUrl: media ? media.url : "",
-mediaType: media ? media.type : "", 0,
+mediaType: media ? media.type : "",
+likes: 0,
           likedBy: [],
           comments: [],
           authorName: currentUser.displayName || "ব্যবহারকারী",
