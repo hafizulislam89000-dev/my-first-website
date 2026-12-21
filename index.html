@@ -1004,6 +1004,451 @@ soundBtn.addEventListener("click", function () {
   soundBtn.textContent = soundOff ? "🔇 শব্দ বন্ধ" : "🔊 শব্দ চালু";
 });
   </script>
+  -->
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, orderBy, getDocs, doc, updateDoc, arrayUnion, arrayRemove, increment, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const db = getFirestore(getApp());
+const auth = getAuth(getApp());
+let me = null;
+onAuthStateChanged(auth, function (u) { me = u; });
+let soundOff = true;
+let observer = null;
+let openPost = null;
+let openUi = null;
+let mode = "all";
+let userData = { following: [], saved: [] };
+
+async function loadUser() {
+  userData = { following: [], saved: [] };
+  if (!me) { return; }
+  try {
+    const snap = await getDoc(doc(db, "users", me.uid));
+    if (snap.exists()) {
+      const d = snap.data();
+      userData.following = d.following || [];
+      userData.saved = d.saved || [];
+    }
+  } catch (e) {}
+}
+
+const openBtn = document.createElement("button");
+openBtn.textContent = "🎬 শর্ট ভিডিও";
+openBtn.style.cssText = "position:fixed;right:16px;bottom:20px;z-index:900;box-shadow:0 2px 8px rgba(0,0,0,0.35);";
+document.body.appendChild(openBtn);
+
+const overlay = document.createElement("div");
+overlay.style.cssText = "display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;background:#000;";
+
+const feed = document.createElement("div");
+feed.style.cssText = "height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;";
+
+const closeBtn = document.createElement("button");
+closeBtn.textContent = "✕ বন্ধ";
+closeBtn.className = "light";
+closeBtn.style.cssText = "position:absolute;top:14px;left:14px;z-index:1010;";
+
+const soundBtn = document.createElement("button");
+soundBtn.textContent = "🔇 শব্দ বন্ধ";
+soundBtn.className = "light";
+soundBtn.style.cssText = "position:absolute;top:14px;right:14px;z-index:1010;";
+
+const tabs = document.createElement("div");
+tabs.style.cssText = "position:absolute;top:66px;left:0;right:0;z-index:1010;display:flex;justify-content:center;gap:8px;";
+const tabDefs = [["all", "সব"], ["following", "ফলো করা"], ["saved", "🔖 সেভ করা"]];
+const tabBtns = {};
+tabDefs.forEach(function (t) {
+  const b = document.createElement("button");
+  b.textContent = t[1];
+  b.className = "light";
+  b.style.cssText = "padding:6px 14px;font-size:15px;";
+  b.addEventListener("click", function () {
+    mode = t[0];
+    paintTabs();
+    loadFeed();
+  });
+  tabBtns[t[0]] = b;
+  tabs.appendChild(b);
+});
+function paintTabs() {
+  tabDefs.forEach(function (t) {
+    const on = mode === t[0];
+    tabBtns[t[0]].style.background = on ? "#1877f2" : "";
+    tabBtns[t[0]].style.color = on ? "#fff" : "";
+  });
+}
+paintTabs();
+
+const sheet = document.createElement("div");
+sheet.style.cssText = "display:none;position:absolute;left:0;right:0;bottom:0;height:65%;z-index:1020;background:#fff;color:#1c1e21;border-radius:16px 16px 0 0;flex-direction:column;";
+const sheetHead = document.createElement("div");
+sheetHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e4e6eb;font-weight:bold;font-size:17px;";
+const sheetTitle = document.createElement("span");
+sheetTitle.textContent = "কমেন্ট";
+const sheetClose = document.createElement("button");
+sheetClose.textContent = "✕";
+sheetClose.className = "light";
+sheetHead.appendChild(sheetTitle);
+sheetHead.appendChild(sheetClose);
+const sheetList = document.createElement("div");
+sheetList.style.cssText = "flex:1;overflow-y:auto;padding:8px 16px;";
+const sheetRow = document.createElement("div");
+sheetRow.style.cssText = "display:flex;gap:6px;padding:10px 12px;border-top:1px solid #e4e6eb;";
+const sheetInput = document.createElement("input");
+sheetInput.placeholder = "কমেন্ট লিখুন...";
+sheetInput.style.cssText = "flex:1;border:1px solid #ccd0d5;border-radius:20px;padding:8px 12px;font-size:16px;background:#f0f2f5;";
+const sheetSend = document.createElement("button");
+sheetSend.textContent = "পাঠান";
+sheetRow.appendChild(sheetInput);
+sheetRow.appendChild(sheetSend);
+sheet.appendChild(sheetHead);
+sheet.appendChild(sheetList);
+sheet.appendChild(sheetRow);
+
+overlay.appendChild(feed);
+overlay.appendChild(closeBtn);
+overlay.appendChild(soundBtn);
+overlay.appendChild(tabs);
+overlay.appendChild(sheet);
+document.body.appendChild(overlay);
+
+function allVideos() {
+  return feed.querySelectorAll("video");
+}
+
+function message(text) {
+  feed.innerHTML = "";
+  const m = document.createElement("p");
+  m.textContent = text;
+  m.style.cssText = "color:#fff;text-align:center;margin-top:40vh;font-size:18px;padding:0 20px;";
+  feed.appendChild(m);
+}
+
+function makeAction(icon) {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;flex-direction:column;align-items:center;margin-top:16px;";
+  const b = document.createElement("button");
+  b.textContent = icon;
+  b.style.cssText = "width:50px;height:50px;border-radius:25px;padding:0;font-size:24px;background:rgba(0,0,0,0.45);color:#fff;";
+  const t = document.createElement("div");
+  t.style.cssText = "color:#fff;font-size:13px;margin-top:3px;text-shadow:0 1px 3px rgba(0,0,0,0.9);";
+  wrap.appendChild(b);
+  wrap.appendChild(t);
+  return { wrap: wrap, btn: b, label: t };
+}
+
+function paintLike(p, ui) {
+  const liked = !!me && p.likedBy.indexOf(me.uid) >= 0;
+  ui.like.label.textContent = String(p.likes);
+  ui.like.btn.style.background = liked ? "#1877f2" : "rgba(0,0,0,0.45)";
+}
+
+function paintComments(p, ui) {
+  ui.comment.label.textContent = String(p.comments.length);
+}
+
+function paintSave(p, ui) {
+  const on = userData.saved.indexOf(p.id) >= 0;
+  ui.save.btn.style.background = on ? "#1877f2" : "rgba(0,0,0,0.45)";
+  ui.save.label.textContent = on ? "সেভ হয়েছে" : "সেভ";
+}
+
+async function toggleSave(p, ui) {
+  if (!me) { alert("আগে লগইন করুন।"); return; }
+  ui.save.btn.disabled = true;
+  const on = userData.saved.indexOf(p.id) >= 0;
+  try {
+    await setDoc(doc(db, "users", me.uid), { saved: on ? arrayRemove(p.id) : arrayUnion(p.id) }, { merge: true });
+    if (on) {
+      userData.saved = userData.saved.filter(function (x) { return x !== p.id; });
+    } else {
+      userData.saved = userData.saved.concat([p.id]);
+    }
+  } catch (e) {
+    alert("সেভ করা যায়নি।");
+  }
+  ui.save.btn.disabled = false;
+  paintSave(p, ui);
+}
+
+function paintFollowAll(authorId) {
+  const on = userData.following.indexOf(authorId) >= 0;
+  feed.querySelectorAll("button[data-author]").forEach(function (b) {
+    if (b.getAttribute("data-author") === authorId) {
+      b.textContent = on ? "ফলোইং" : "ফলো";
+      b.style.background = on ? "rgba(255,255,255,0.3)" : "#1877f2";
+    }
+  });
+}
+
+async function toggleFollow(authorId) {
+  if (!me) { alert("আগে লগইন করুন।"); return; }
+  const on = userData.following.indexOf(authorId) >= 0;
+  try {
+    await setDoc(doc(db, "users", me.uid), { following: on ? arrayRemove(authorId) : arrayUnion(authorId) }, { merge: true });
+    if (on) {
+      userData.following = userData.following.filter(function (x) { return x !== authorId; });
+    } else {
+      userData.following = userData.following.concat([authorId]);
+    }
+  } catch (e) {
+    alert("ফলো করা যায়নি।");
+  }
+  paintFollowAll(authorId);
+}
+
+async function toggleLike(p, ui) {
+  if (!me) { alert("আগে লগইন করুন।"); return; }
+  ui.like.btn.disabled = true;
+  const liked = p.likedBy.indexOf(me.uid) >= 0;
+  try {
+    if (liked) {
+      await updateDoc(doc(db, "posts", p.id), { likedBy: arrayRemove(me.uid), likes: increment(-1) });
+      p.likedBy = p.likedBy.filter(function (x) { return x !== me.uid; });
+      p.likes = Math.max(0, p.likes - 1);
+    } else {
+      await updateDoc(doc(db, "posts", p.id), { likedBy: arrayUnion(me.uid), likes: increment(1) });
+      p.likedBy = p.likedBy.concat([me.uid]);
+      p.likes = p.likes + 1;
+    }
+  } catch (e) {
+    alert("লাইক দেওয়া যায়নি।");
+  }
+  ui.like.btn.disabled = false;
+  paintLike(p, ui);
+}
+
+async function sharePost(p) {
+  const url = location.href.split("?")[0];
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "Hafizul Social", text: (p.text || "").slice(0, 100), url: url });
+    } else {
+      await navigator.clipboard.writeText(url);
+      alert("লিংক কপি হয়েছে।");
+    }
+  } catch (e) {}
+}
+
+function renderComments() {
+  sheetList.innerHTML = "";
+  if (!openPost) { return; }
+  if (openPost.comments.length === 0) {
+    const none = document.createElement("p");
+    none.textContent = "এখনো কোনো কমেন্ট নেই।";
+    none.style.cssText = "color:#65676b;text-align:center;margin-top:30px;";
+    sheetList.appendChild(none);
+  }
+  openPost.comments.forEach(function (c) {
+    const row = document.createElement("div");
+    row.textContent = c;
+    row.style.cssText = "background:#f0f2f5;border-radius:14px;padding:8px 12px;margin:6px 0;font-size:15px;";
+    sheetList.appendChild(row);
+  });
+  sheetRow.style.display = me ? "flex" : "none";
+  if (!me) {
+    const note = document.createElement("p");
+    note.textContent = "কমেন্ট করতে লগইন করুন।";
+    note.style.cssText = "color:#65676b;text-align:center;";
+    sheetList.appendChild(note);
+  }
+  sheetList.scrollTop = sheetList.scrollHeight;
+}
+
+function openComments(p, ui) {
+  openPost = p;
+  openUi = ui;
+  sheet.style.display = "flex";
+  renderComments();
+}
+
+function closeComments() {
+  sheet.style.display = "none";
+  openPost = null;
+  openUi = null;
+}
+
+sheetClose.addEventListener("click", closeComments);
+
+sheetSend.addEventListener("click", async function () {
+  if (!openPost) { return; }
+  if (!me) { alert("আগে লগইন করুন।"); return; }
+  const text = sheetInput.value.trim();
+  if (text === "") { return; }
+  const p = openPost;
+  const ui = openUi;
+  const line = (me.displayName || "ব্যবহারকারী") + ": " + text;
+  sheetSend.disabled = true;
+  try {
+    await updateDoc(doc(db, "posts", p.id), { comments: arrayUnion(line) });
+    p.comments = p.comments.concat([line]);
+    sheetInput.value = "";
+    paintComments(p, ui);
+    renderComments();
+  } catch (e) {
+    alert("কমেন্ট করা যায়নি।");
+  }
+  sheetSend.disabled = false;
+});
+
+function buildItem(p) {
+  const item = document.createElement("div");
+  item.style.cssText = "height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;background:#000;";
+
+  const v = document.createElement("video");
+  v.src = p.mediaUrl;
+  v.loop = true;
+  v.playsInline = true;
+  v.muted = soundOff;
+  v.preload = "metadata";
+  v.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000;";
+  v.addEventListener("loadedmetadata", function () {
+    v.style.objectFit = v.videoHeight >= v.videoWidth ? "cover" : "contain";
+  });
+  v.addEventListener("click", function () {
+    if (v.paused) { v.play().catch(function () {}); } else { v.pause(); }
+  });
+
+  const ui = { like: makeAction("👍"), comment: makeAction("💬"), save: makeAction("🔖"), share: makeAction("↗") };
+  ui.share.label.textContent = "শেয়ার";
+  paintLike(p, ui);
+  paintComments(p, ui);
+  paintSave(p, ui);
+  ui.save.btn.addEventListener("click", function () { toggleSave(p, ui); });
+  ui.like.btn.addEventListener("click", function () { toggleLike(p, ui); });
+  ui.comment.btn.addEventListener("click", function () { openComments(p, ui); });
+  ui.share.btn.addEventListener("click", function () { sharePost(p); });
+
+  const side = document.createElement("div");
+  side.style.cssText = "position:absolute;right:12px;bottom:110px;z-index:5;display:flex;flex-direction:column;align-items:center;";
+  side.appendChild(ui.like.wrap);
+  side.appendChild(ui.comment.wrap);
+  side.appendChild(ui.save.wrap);
+  side.appendChild(ui.share.wrap);
+
+  const info = document.createElement("div");
+  info.style.cssText = "position:absolute;left:16px;right:84px;bottom:28px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.9);pointer-events:none;";
+  const head = document.createElement("div");
+  head.style.cssText = "display:flex;align-items:center;gap:10px;";
+  if (p.authorPhoto) {
+    const av = document.createElement("img");
+    av.src = p.authorPhoto;
+    av.style.cssText = "width:40px;height:40px;border-radius:20px;object-fit:cover;";
+    head.appendChild(av);
+  } else {
+    const av = document.createElement("div");
+    av.style.cssText = "width:40px;height:40px;border-radius:20px;background:#ccd0d5;";
+    head.appendChild(av);
+  }
+  const who = document.createElement("div");
+  who.textContent = p.authorName || "অজানা";
+  who.style.cssText = "font-weight:bold;font-size:17px;";
+  head.appendChild(who);
+  if (p.authorId && (!me || p.authorId !== me.uid)) {
+    const fb = document.createElement("button");
+    fb.setAttribute("data-author", p.authorId);
+    fb.style.cssText = "pointer-events:auto;color:#fff;border:1px solid #fff;border-radius:16px;padding:4px 12px;font-size:14px;";
+    const fon = userData.following.indexOf(p.authorId) >= 0;
+    fb.textContent = fon ? "ফলোইং" : "ফলো";
+    fb.style.background = fon ? "rgba(255,255,255,0.3)" : "#1877f2";
+    fb.addEventListener("click", function () { toggleFollow(p.authorId); });
+    head.appendChild(fb);
+  }
+  info.appendChild(head);
+  if (p.text && p.text !== "🎬" && p.text !== "📷") {
+    const cap = document.createElement("div");
+    cap.textContent = p.text;
+    cap.style.cssText = "font-size:15px;margin-top:8px;";
+    info.appendChild(cap);
+  }
+
+  item.appendChild(v);
+  item.appendChild(side);
+  item.appendChild(info);
+  return item;
+}
+
+async function loadFeed() {
+  message("লোড হচ্ছে...");
+  await loadUser();
+  try {
+    const snap = await getDocs(query(collection(db, "posts"), orderBy("createdAt", "desc")));
+    const items = [];
+    snap.forEach(function (d) {
+      const x = d.data();
+      if (x.mediaType === "video" && x.mediaUrl) {
+        items.push({
+          id: d.id,
+          text: x.text || "",
+          mediaUrl: x.mediaUrl,
+          authorId: x.authorId || "",
+          authorName: x.authorName || "",
+          authorPhoto: x.authorPhoto || "",
+          likes: x.likes || 0,
+          likedBy: x.likedBy || [],
+          comments: x.comments || []
+        });
+      }
+    });
+    let shown = items;
+    if (mode === "following") {
+      shown = items.filter(function (p) { return userData.following.indexOf(p.authorId) >= 0; });
+    } else if (mode === "saved") {
+      shown = items.filter(function (p) { return userData.saved.indexOf(p.id) >= 0; });
+    }
+    if (shown.length === 0) {
+      if (mode === "following") { message("ফলো করা কারও ভিডিও নেই।"); }
+      else if (mode === "saved") { message("এখনো কোনো ভিডিও সেভ করা হয়নি।"); }
+      else { message("এখনো কোনো ভিডিও নেই।"); }
+      return;
+    }
+    feed.innerHTML = "";
+    if (observer) { observer.disconnect(); }
+    observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        const v = e.target.querySelector("video");
+        if (!v) { return; }
+        if (e.isIntersecting && e.intersectionRatio >= 0.7) {
+          v.muted = soundOff;
+          v.play().catch(function () {});
+        } else {
+          v.pause();
+        }
+      });
+    }, { root: feed, threshold: [0, 0.7] });
+    shown.forEach(function (p) {
+      const el = buildItem(p);
+      feed.appendChild(el);
+      observer.observe(el);
+    });
+  } catch (e) {
+    message("ভিডিও লোড করা যায়নি। আবার চেষ্টা করুন।");
+  }
+}
+
+openBtn.addEventListener("click", function () {
+  overlay.style.display = "block";
+  document.body.style.overflow = "hidden";
+  loadFeed();
+});
+
+closeBtn.addEventListener("click", function () {
+  closeComments();
+  allVideos().forEach(function (v) { v.pause(); });
+  if (observer) { observer.disconnect(); }
+  feed.innerHTML = "";
+  overlay.style.display = "none";
+  document.body.style.overflow = "";
+});
+
+soundBtn.addEventListener("click", function () {
+  soundOff = !soundOff;
+  allVideos().forEach(function (v) { v.muted = soundOff; });
+  soundBtn.textContent = soundOff ? "🔇 শব্দ বন্ধ" : "🔊 শব্দ চালু";
+});
+</script>
   <script type="module">
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
