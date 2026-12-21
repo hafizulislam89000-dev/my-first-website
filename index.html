@@ -1505,5 +1505,222 @@ picker.addEventListener("change", async function () {
   btn.textContent = old;
 });
 </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, where, getDocs, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const db = getFirestore(getApp());
+const auth = getAuth(getApp());
+let me = null;
+onAuthStateChanged(auth, function (u) { me = u; });
+
+const page = document.createElement("div");
+page.style.cssText = "display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:1100;background:#f0f2f5;overflow-y:auto;";
+
+const bar = document.createElement("div");
+bar.style.cssText = "position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:12px 14px;background:#1877f2;color:#fff;font-weight:bold;font-size:18px;";
+const backBtn = document.createElement("button");
+backBtn.textContent = "← ফিরুন";
+backBtn.className = "light";
+const barTitle = document.createElement("span");
+barTitle.textContent = "আমার প্রোফাইল";
+bar.appendChild(backBtn);
+bar.appendChild(barTitle);
+
+const content = document.createElement("div");
+content.style.cssText = "max-width:600px;margin:0 auto;padding:16px;";
+
+page.appendChild(bar);
+page.appendChild(content);
+document.body.appendChild(page);
+
+const box = document.createElement("div");
+box.style.cssText = "display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:1200;background:#000;align-items:center;justify-content:center;";
+const boxClose = document.createElement("button");
+boxClose.textContent = "✕ বন্ধ";
+boxClose.className = "light";
+boxClose.style.cssText = "position:absolute;top:14px;left:14px;z-index:2;";
+const boxHold = document.createElement("div");
+boxHold.style.cssText = "width:100%;height:100%;display:flex;align-items:center;justify-content:center;";
+box.appendChild(boxClose);
+box.appendChild(boxHold);
+document.body.appendChild(box);
+
+function closeBox() {
+  boxHold.innerHTML = "";
+  box.style.display = "none";
+}
+boxClose.addEventListener("click", closeBox);
+
+function showMedia(p) {
+  boxHold.innerHTML = "";
+  let el;
+  if (p.mediaType === "video") {
+    el = document.createElement("video");
+    el.src = p.mediaUrl;
+    el.controls = true;
+    el.autoplay = true;
+    el.playsInline = true;
+  } else {
+    el = document.createElement("img");
+    el.src = p.mediaUrl;
+  }
+  el.style.cssText = "max-width:100%;max-height:100%;";
+  boxHold.appendChild(el);
+  box.style.display = "flex";
+}
+
+function stat(label, value) {
+  const s = document.createElement("div");
+  s.style.cssText = "flex:1;text-align:center;";
+  const n = document.createElement("div");
+  n.textContent = String(value);
+  n.style.cssText = "font-size:22px;font-weight:bold;";
+  const l = document.createElement("div");
+  l.textContent = label;
+  l.style.cssText = "font-size:13px;color:#65676b;";
+  s.appendChild(n);
+  s.appendChild(l);
+  return s;
+}
+
+function tile(p) {
+  const t = document.createElement("div");
+  t.style.cssText = "position:relative;aspect-ratio:1/1;overflow:hidden;border-radius:8px;background:#fff;cursor:pointer;";
+  if (p.mediaUrl) {
+    let m;
+    if (p.mediaType === "video") {
+      m = document.createElement("video");
+      m.src = p.mediaUrl;
+      m.muted = true;
+      m.playsInline = true;
+      m.preload = "metadata";
+      m.style.pointerEvents = "none";
+    } else {
+      m = document.createElement("img");
+      m.src = p.mediaUrl;
+    }
+    m.style.cssText += "width:100%;height:100%;object-fit:cover;display:block;";
+    t.appendChild(m);
+    if (p.mediaType === "video") {
+      const badge = document.createElement("div");
+      badge.textContent = "▶";
+      badge.style.cssText = "position:absolute;top:6px;right:6px;color:#fff;font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,0.9);";
+      t.appendChild(badge);
+    }
+    t.addEventListener("click", function () { showMedia(p); });
+  } else {
+    const tx = document.createElement("div");
+    tx.textContent = p.text;
+    tx.style.cssText = "padding:8px;font-size:13px;color:#1c1e21;overflow:hidden;height:100%;box-sizing:border-box;";
+    t.appendChild(tx);
+  }
+  const lk = document.createElement("div");
+  lk.textContent = "👍 " + p.likes;
+  lk.style.cssText = "position:absolute;left:6px;bottom:6px;color:#fff;background:rgba(0,0,0,0.5);border-radius:10px;padding:1px 7px;font-size:12px;";
+  t.appendChild(lk);
+  return t;
+}
+
+async function openProfile() {
+  if (!me) { alert("আগে লগইন করুন।"); return; }
+  page.style.display = "block";
+  document.body.style.overflow = "hidden";
+  content.innerHTML = "";
+  const loading = document.createElement("p");
+  loading.textContent = "লোড হচ্ছে...";
+  loading.style.cssText = "text-align:center;color:#65676b;margin-top:40px;";
+  content.appendChild(loading);
+  try {
+    const results = await Promise.all([
+      getDocs(query(collection(db, "posts"), where("authorId", "==", me.uid))),
+      getDoc(doc(db, "users", me.uid))
+    ]);
+    const posts = [];
+    results[0].forEach(function (d) {
+      const x = d.data();
+      posts.push({
+        id: d.id,
+        text: x.text || "",
+        mediaUrl: x.mediaUrl || "",
+        mediaType: x.mediaType || "",
+        likes: x.likes || 0,
+        t: x.createdAt && x.createdAt.seconds ? x.createdAt.seconds : 0
+      });
+    });
+    posts.sort(function (a, b) { return b.t - a.t; });
+    let following = 0;
+    if (results[1].exists()) {
+      const u = results[1].data();
+      following = (u.following || []).length;
+    }
+    let totalLikes = 0;
+    posts.forEach(function (p) { totalLikes += p.likes; });
+
+    content.innerHTML = "";
+    const top = document.createElement("div");
+    top.style.cssText = "background:#fff;border-radius:12px;padding:20px;text-align:center;";
+    if (me.photoURL) {
+      const av = document.createElement("img");
+      av.src = me.photoURL;
+      av.style.cssText = "width:96px;height:96px;border-radius:48px;object-fit:cover;";
+      top.appendChild(av);
+    } else {
+      const av = document.createElement("div");
+      av.style.cssText = "width:96px;height:96px;border-radius:48px;background:#ccd0d5;margin:0 auto;";
+      top.appendChild(av);
+    }
+    const nm = document.createElement("div");
+    nm.textContent = me.displayName || "ব্যবহারকারী";
+    nm.style.cssText = "font-size:22px;font-weight:bold;margin-top:10px;";
+    top.appendChild(nm);
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;margin-top:16px;";
+    row.appendChild(stat("পোস্ট", posts.length));
+    row.appendChild(stat("মোট লাইক", totalLikes));
+    row.appendChild(stat("ফলোইং", following));
+    top.appendChild(row);
+    content.appendChild(top);
+
+    const h = document.createElement("div");
+    h.textContent = "আমার পোস্ট";
+    h.style.cssText = "font-weight:bold;font-size:17px;margin:18px 2px 10px;";
+    content.appendChild(h);
+
+    if (posts.length === 0) {
+      const none = document.createElement("p");
+      none.textContent = "এখনো কোনো পোস্ট নেই।";
+      none.style.cssText = "text-align:center;color:#65676b;";
+      content.appendChild(none);
+    } else {
+      const grid = document.createElement("div");
+      grid.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:6px;";
+      posts.forEach(function (p) { grid.appendChild(tile(p)); });
+      content.appendChild(grid);
+    }
+  } catch (e) {
+    content.innerHTML = "";
+    const err = document.createElement("p");
+    err.textContent = "প্রোফাইল লোড করা যায়নি। আবার চেষ্টা করুন।";
+    err.style.cssText = "text-align:center;color:#c0392b;margin-top:40px;";
+    content.appendChild(err);
+  }
+}
+
+backBtn.addEventListener("click", function () {
+  closeBox();
+  page.style.display = "none";
+  document.body.style.overflow = "";
+});
+
+["userPhoto", "userName"].forEach(function (id) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.style.cursor = "pointer";
+    el.addEventListener("click", openProfile);
+  }
+});
+</script>
 </body>
                                        </html>
