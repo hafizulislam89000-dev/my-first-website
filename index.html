@@ -1011,9 +1011,9 @@ import { getAuth, onAuthStateChanged, updateProfile } from "https://www.gstatic.
 const auth = getAuth(getApp());
 
 const btn = document.createElement("button");
-btn.textContent = "📷 ছবি বদলাও";
+btn.textContent = "📷";
 btn.className = "light";
-btn.style.cssText = "display:none;margin-left:6px;";
+btn.style.cssText = "display:none;margin-left:6px;padding:6px 10px;font-size:18px;white-space:nowrap;";
 
 const picker = document.createElement("input");
 picker.type = "file";
@@ -1040,7 +1040,7 @@ picker.addEventListener("change", async function () {
   if (f.size > 10 * 1024 * 1024) { alert("ছবি ১০ MB এর বেশি হতে পারবে না।"); return; }
   const old = btn.textContent;
   btn.disabled = true;
-  btn.textContent = "আপলোড হচ্ছে...";
+  btn.textContent = "⏳";
   try {
     const fd = new FormData();
     fd.append("file", f);
