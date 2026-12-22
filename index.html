@@ -1995,5 +1995,189 @@ backBtn.addEventListener("click", function () {
   }
 });
   </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, where, onSnapshot, doc, updateDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const db = getFirestore(getApp());
+const auth = getAuth(getApp());
+let me = null;
+let items = [];
+let unsub = null;
+let panelOpen = false;
+let shownUnread = {};
+
+window.notify = async function (type, toId, postId, text) {
+  const u = auth.currentUser;
+  if (!u || !toId || toId === u.uid) { return; }
+  try {
+    await addDoc(collection(db, "notifications"), {
+      toId: toId,
+      fromId: u.uid,
+      fromName: u.displayName || "ব্যবহারকারী",
+      fromPhoto: u.photoURL || "",
+      type: type,
+      postId: postId || "",
+      text: (text || "").slice(0, 100),
+      read: false,
+      createdAt: serverTimestamp()
+    });
+  } catch (e) {}
+};
+
+const bell = document.createElement("button");
+bell.textContent = "🔔";
+bell.style.cssText = "display:none;position:fixed;right:16px;bottom:76px;z-index:900;width:50px;height:50px;border-radius:25px;padding:0;font-size:24px;box-shadow:0 2px 8px rgba(0,0,0,0.35);";
+const badge = document.createElement("span");
+badge.style.cssText = "display:none;position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;line-height:20px;border-radius:10px;background:#e41e3f;color:#fff;font-size:12px;font-weight:bold;text-align:center;padding:0 4px;";
+bell.appendChild(badge);
+document.body.appendChild(bell);
+
+const panel = document.createElement("div");
+panel.style.cssText = "display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:1150;background:#f0f2f5;overflow-y:auto;";
+const bar = document.createElement("div");
+bar.style.cssText = "position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:12px 14px;background:#1877f2;color:#fff;font-weight:bold;font-size:18px;";
+const backBtn = document.createElement("button");
+backBtn.textContent = "← ফিরুন";
+backBtn.className = "light";
+const barTitle = document.createElement("span");
+barTitle.textContent = "নোটিফিকেশন";
+bar.appendChild(backBtn);
+bar.appendChild(barTitle);
+const list = document.createElement("div");
+list.style.cssText = "max-width:600px;margin:0 auto;padding:12px;";
+panel.appendChild(bar);
+panel.appendChild(list);
+document.body.appendChild(panel);
+
+function bn(n) {
+  return Number(n).toLocaleString("bn-BD");
+}
+
+function ago(sec) {
+  const d = Math.max(0, Math.floor(Date.now() / 1000 - sec));
+  if (d < 60) { return "এইমাত্র"; }
+  if (d < 3600) { return bn(Math.floor(d / 60)) + " মিনিট আগে"; }
+  if (d < 86400) { return bn(Math.floor(d / 3600)) + " ঘণ্টা আগে"; }
+  return bn(Math.floor(d / 86400)) + " দিন আগে";
+}
+
+function sentence(n) {
+  if (n.type === "like") { return "আপনার পোস্টে লাইক দিয়েছেন"; }
+  if (n.type === "comment") { return "আপনার পোস্টে কমেন্ট করেছেন" + (n.text ? ": " + n.text : ""); }
+  if (n.type === "follow") { return "আপনাকে ফলো করেছেন"; }
+  return "";
+}
+
+function paintBadge() {
+  let c = 0;
+  items.forEach(function (n) { if (!n.read) { c += 1; } });
+  badge.textContent = c > 99 ? "99+" : String(c);
+  badge.style.display = c > 0 ? "block" : "none";
+}
+
+function render() {
+  list.innerHTML = "";
+  if (items.length === 0) {
+    const none = document.createElement("p");
+    none.textContent = "এখনো কোনো নোটিফিকেশন নেই।";
+    none.style.cssText = "text-align:center;color:#65676b;margin-top:40px;";
+    list.appendChild(none);
+    return;
+  }
+  items.slice(0, 50).forEach(function (n) {
+    const row = document.createElement("div");
+    const fresh = !n.read || shownUnread[n.id];
+    row.style.cssText = "display:flex;gap:12px;align-items:center;padding:12px;margin-bottom:8px;border-radius:12px;cursor:pointer;background:" + (fresh ? "#e7f3ff" : "#fff") + ";";
+    if (n.fromPhoto) {
+      const av = document.createElement("img");
+      av.src = n.fromPhoto;
+      av.style.cssText = "width:46px;height:46px;border-radius:23px;object-fit:cover;flex:none;";
+      row.appendChild(av);
+    } else {
+      const av = document.createElement("div");
+      av.style.cssText = "width:46px;height:46px;border-radius:23px;background:#ccd0d5;flex:none;";
+      row.appendChild(av);
+    }
+    const box = document.createElement("div");
+    box.style.cssText = "flex:1;min-width:0;";
+    const t = document.createElement("div");
+    t.style.cssText = "font-size:15px;color:#1c1e21;word-wrap:break-word;";
+    const strong = document.createElement("b");
+    strong.textContent = n.fromName;
+    t.appendChild(strong);
+    t.appendChild(document.createTextNode(" " + sentence(n)));
+    const tm = document.createElement("div");
+    tm.textContent = ago(n.t);
+    tm.style.cssText = "font-size:12px;color:#65676b;margin-top:3px;";
+    box.appendChild(t);
+    box.appendChild(tm);
+    row.appendChild(box);
+    row.addEventListener("click", function () {
+      closePanel();
+      if (window.openProfile) { window.openProfile(n.fromId, n.fromName, n.fromPhoto); }
+    });
+    list.appendChild(row);
+  });
+}
+
+function markAllRead() {
+  items.forEach(function (n) {
+    if (!n.read) {
+      shownUnread[n.id] = true;
+      updateDoc(doc(db, "notifications", n.id), { read: true }).catch(function () {});
+    }
+  });
+}
+
+function openPanel() {
+  panelOpen = true;
+  panel.style.display = "block";
+  panel.scrollTop = 0;
+  document.body.style.overflow = "hidden";
+  render();
+  markAllRead();
+}
+
+function closePanel() {
+  panelOpen = false;
+  shownUnread = {};
+  panel.style.display = "none";
+  document.body.style.overflow = "";
+}
+
+bell.addEventListener("click", openPanel);
+backBtn.addEventListener("click", closePanel);
+
+onAuthStateChanged(auth, function (u) {
+  me = u;
+  if (unsub) { unsub(); unsub = null; }
+  items = [];
+  paintBadge();
+  bell.style.display = u ? "block" : "none";
+  if (!u) { return; }
+  unsub = onSnapshot(query(collection(db, "notifications"), where("toId", "==", u.uid)), function (snap) {
+    const arr = [];
+    snap.forEach(function (d) {
+      const x = d.data();
+      arr.push({
+        id: d.id,
+        fromId: x.fromId || "",
+        fromName: x.fromName || "ব্যবহারকারী",
+        fromPhoto: x.fromPhoto || "",
+        type: x.type || "",
+        text: x.text || "",
+        read: !!x.read,
+        t: x.createdAt && x.createdAt.seconds ? x.createdAt.seconds : Math.floor(Date.now() / 1000)
+      });
+    });
+    arr.sort(function (a, b) { return b.t - a.t; });
+    items = arr;
+    paintBadge();
+    if (panelOpen) { render(); markAllRead(); }
+  }, function () {});
+});
+</script>
 </body>
                                        </html>
