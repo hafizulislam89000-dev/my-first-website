@@ -1346,6 +1346,16 @@ function buildItem(p) {
   who.textContent = p.authorName || "অজানা";
   who.style.cssText = "font-weight:bold;font-size:17px;";
   head.appendChild(who);
+    if (p.authorId) {
+    const openIt = function () {
+      allVideos().forEach(function (v) { v.pause(); });
+      window.openProfile(p.authorId, p.authorName, p.authorPhoto);
+    };
+    who.style.pointerEvents = "auto";
+    who.addEventListener("click", openIt);
+    head.firstChild.style.pointerEvents = "auto";
+    head.firstChild.addEventListener("click", openIt);
+  }
   if (p.authorId && (!me || p.authorId !== me.uid)) {
     const fb = document.createElement("button");
     fb.setAttribute("data-author", p.authorId);
