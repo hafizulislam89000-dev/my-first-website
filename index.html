@@ -336,6 +336,7 @@ actions.appendChild(shareBtn);
           commentBox.value = "";
           const name = currentUser.displayName || "ব্যবহারকারী";
           updateDoc(doc(db, "posts", id), { comments: arrayUnion(name + ": " + c) });
+          if (window.notify) { window.notify("comment", data.authorId, id, c); }
         });
         row.appendChild(commentBox);
         row.appendChild(commentBtn);
