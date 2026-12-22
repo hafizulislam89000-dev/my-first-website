@@ -224,6 +224,13 @@ likes: 0,
       info.appendChild(t);
       head.appendChild(pic);
       head.appendChild(info);
+            if (data.authorId) {
+        const openIt = function () { window.openProfile(data.authorId, data.authorName, data.authorPhoto); };
+        pic.style.cursor = "pointer";
+        a.style.cursor = "pointer";
+        pic.addEventListener("click", openIt);
+        a.addEventListener("click", openIt);
+      }
 
       const p = document.createElement("p");
       p.className = "postText";
