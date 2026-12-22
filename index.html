@@ -270,6 +270,7 @@ likes: 0,
               likedBy: arrayUnion(currentUser.uid),
               likes: increment(1)
             });
+            if (window.notify) { window.notify("like", data.authorId, id); }
           }
         } catch (e) {
           alert("লাইক দেওয়া যায়নি।");
