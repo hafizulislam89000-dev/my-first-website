@@ -1254,7 +1254,7 @@ function renderComments() {
   }
   openPost.comments.forEach(function (c) {
     const row = document.createElement("div");
-    row.textContent = c;
+    if (window.fillComment) { window.fillComment(row, c, openPost.id, openPost, function () { paintComments(openPost, openUi); }); } else { row.textContent = c; }
     row.style.cssText = "background:#f0f2f5;border-radius:14px;padding:8px 12px;margin:6px 0;font-size:15px;";
     sheetList.appendChild(row);
   });
