@@ -1201,6 +1201,7 @@ async function toggleFollow(authorId) {
       userData.following = userData.following.filter(function (x) { return x !== authorId; });
     } else {
       userData.following = userData.following.concat([authorId]);
+            if (window.notify) { window.notify("follow", authorId); }
     }
   } catch (e) {
     alert("ফলো করা যায়নি।");
@@ -1221,6 +1222,7 @@ async function toggleLike(p, ui) {
       await updateDoc(doc(db, "posts", p.id), { likedBy: arrayUnion(me.uid), likes: increment(1) });
       p.likedBy = p.likedBy.concat([me.uid]);
       p.likes = p.likes + 1;
+            if (window.notify) { window.notify("like", p.authorId, p.id); }
     }
   } catch (e) {
     alert("লাইক দেওয়া যায়নি।");
@@ -1292,6 +1294,7 @@ sheetSend.addEventListener("click", async function () {
   sheetSend.disabled = true;
   try {
     await updateDoc(doc(db, "posts", p.id), { comments: arrayUnion(line) });
+        if (window.notify) { window.notify("comment", p.authorId, p.id, text); }
     p.comments = p.comments.concat([line]);
     sheetInput.value = "";
     paintComments(p, ui);
