@@ -2524,5 +2524,101 @@ onAuthStateChanged(auth, function (u) {
   if (u) { loadStories(); }
 });
 </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, updateDoc, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const db = getFirestore(getApp());
+const auth = getAuth(getApp());
+
+function parse(c) {
+  const s = String(c);
+  if (s.charAt(0) === "{") {
+    try {
+      const o = JSON.parse(s);
+      if (o && typeof o.t === "string") {
+        return { u: o.u || "", n: o.n || "ব্যবহারকারী", p: o.p || "", t: o.t, legacy: false };
+      }
+    } catch (e) {}
+  }
+  const i = s.indexOf(": ");
+  if (i > 0) {
+    return { u: "", n: s.slice(0, i), p: "", t: s.slice(i + 2), legacy: true };
+  }
+  return { u: "", n: "", p: "", t: s, legacy: true };
+}
+
+window.packComment = function (text) {
+  const u = auth.currentUser;
+  return JSON.stringify({
+    u: u ? u.uid : "",
+    n: u && u.displayName ? u.displayName : "ব্যবহারকারী",
+    p: u && u.photoURL ? u.photoURL : "",
+    t: text,
+    a: Date.now()
+  });
+};
+
+window.fillComment = function (el, c, postId, post, onRemoved) {
+  const o = parse(c);
+  const me = auth.currentUser;
+  const mine = !!me && ((o.u !== "" && o.u === me.uid) || (o.legacy && o.n !== "" && o.n === me.displayName));
+  el.innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;gap:8px;align-items:flex-start;";
+
+  let av;
+  if (o.p) {
+    av = document.createElement("img");
+    av.src = o.p;
+  } else {
+    av = document.createElement("div");
+  }
+  av.style.cssText = "flex:none;width:30px;height:30px;border-radius:15px;object-fit:cover;background:#ccd0d5;";
+  wrap.appendChild(av);
+
+  const body = document.createElement("div");
+  body.style.cssText = "flex:1;min-width:0;word-wrap:break-word;overflow-wrap:anywhere;";
+  if (o.n) {
+    const nm = document.createElement("b");
+    nm.textContent = o.n + " ";
+    body.appendChild(nm);
+  }
+  const tx = document.createElement("span");
+  tx.textContent = o.t;
+  body.appendChild(tx);
+  wrap.appendChild(body);
+
+  if (o.u && window.openProfile) {
+    av.style.cursor = "pointer";
+    av.addEventListener("click", function () { window.openProfile(o.u, o.n, o.p); });
+  }
+
+  if (mine && postId) {
+    const del = document.createElement("span");
+    del.textContent = "🗑️";
+    del.title = "মুছুন";
+    del.style.cssText = "flex:none;cursor:pointer;font-size:15px;padding:0 2px;";
+    del.addEventListener("click", async function () {
+      if (!confirm("কমেন্টটি মুছে ফেলবেন?")) { return; }
+      try {
+        await updateDoc(doc(db, "posts", postId), { comments: arrayRemove(c) });
+      } catch (e) {
+        alert("মোছা যায়নি।");
+        return;
+      }
+      if (post && post.comments) {
+        post.comments = post.comments.filter(function (x) { return x !== c; });
+      }
+      if (el.parentNode) { el.parentNode.removeChild(el); }
+      if (onRemoved) { onRemoved(); }
+    });
+    wrap.appendChild(del);
+  }
+
+  el.appendChild(wrap);
+};
+</script>
 </body>
                                        </html>
