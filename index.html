@@ -1290,7 +1290,7 @@ sheetSend.addEventListener("click", async function () {
   if (text === "") { return; }
   const p = openPost;
   const ui = openUi;
-  const line = (me.displayName || "ব্যবহারকারী") + ": " + text;
+  const line = window.packComment ? window.packComment(text) : (me.displayName || "ব্যবহারকারী") + ": " + text;
   sheetSend.disabled = true;
   try {
     await updateDoc(doc(db, "posts", p.id), { comments: arrayUnion(line) });
