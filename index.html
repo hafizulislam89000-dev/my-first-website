@@ -314,7 +314,7 @@ actions.appendChild(shareBtn);
       (data.comments || []).forEach(function (c) {
         const cp = document.createElement("div");
         cp.className = "comment";
-        cp.textContent = c;
+        if (window.fillComment) { window.fillComment(cp, c, id); } else { cp.textContent = c; }
         commentList.appendChild(cp);
       });
 
