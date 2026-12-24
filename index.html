@@ -2622,5 +2622,90 @@ window.fillComment = function (el, c, postId, post, onRemoved) {
   el.appendChild(wrap);
 };
 </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const db = getFirestore(getApp());
+
+window.addEditBtn = function (card, actions, postId, data) {
+  const timeEl = card.querySelector(".time");
+  function markEdited() {
+    if (timeEl && timeEl.textContent.indexOf("এডিট") < 0) {
+      timeEl.textContent += " · এডিট করা";
+    }
+  }
+  if (data.editedAt) { markEdited(); }
+
+  const btn = document.createElement("button");
+  btn.className = "light";
+  btn.textContent = "✏️ এডিট";
+  btn.addEventListener("click", function () {
+    if (card.querySelector(".editBox")) { return; }
+    const p = card.querySelector(".postText");
+    const isEmoji = data.text === "📷" || data.text === "🎬";
+    const startText = (data.mediaUrl && isEmoji) ? "" : (data.text || "");
+
+    const box = document.createElement("div");
+    box.className = "editBox";
+    box.style.cssText = "margin:8px 0;";
+    const ta = document.createElement("textarea");
+    ta.value = startText;
+    ta.rows = 4;
+    ta.maxLength = 1900;
+    ta.style.cssText = "width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccd0d5;border-radius:10px;font-size:16px;font-family:inherit;";
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;margin-top:8px;";
+    const save = document.createElement("button");
+    save.textContent = "সেভ করুন";
+    const cancel = document.createElement("button");
+    cancel.className = "light";
+    cancel.textContent = "বাতিল";
+    row.appendChild(save);
+    row.appendChild(cancel);
+    box.appendChild(ta);
+    box.appendChild(row);
+    card.insertBefore(box, actions);
+    ta.focus();
+
+    cancel.addEventListener("click", function () { box.remove(); });
+
+    save.addEventListener("click", async function () {
+      let text = ta.value.trim();
+      if (text === "") {
+        if (data.mediaUrl) {
+          text = data.mediaType === "video" ? "🎬" : "📷";
+        } else {
+          alert("লেখা খালি রাখা যাবে না।");
+          return;
+        }
+      }
+      save.disabled = true;
+      try {
+        await updateDoc(doc(db, "posts", postId), { text: text, editedAt: serverTimestamp() });
+      } catch (e) {
+        alert("এডিট করা যায়নি।");
+        save.disabled = false;
+        return;
+      }
+      data.text = text;
+      data.editedAt = true;
+      if (p) {
+        const shown = (data.mediaUrl && (text === "📷" || text === "🎬")) ? "" : text;
+        let tn = null;
+        p.childNodes.forEach(function (n) { if (!tn && n.nodeType === 3) { tn = n; } });
+        if (tn) {
+          tn.nodeValue = shown;
+        } else {
+          p.insertBefore(document.createTextNode(shown), p.firstChild);
+        }
+      }
+      markEdited();
+      box.remove();
+    });
+  });
+  actions.appendChild(btn);
+};
+</script>
 </body>
                                        </html>
