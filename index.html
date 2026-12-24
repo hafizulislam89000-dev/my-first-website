@@ -309,6 +309,7 @@ actions.appendChild(shareBtn);
           }
         });
         actions.appendChild(delBtn);
+        if (window.addEditBtn) { window.addEditBtn(card, actions, id, data); }
       }
 
       const commentList = document.createElement("div");
