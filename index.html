@@ -2173,6 +2173,7 @@ onAuthStateChanged(auth, function (u) {
         fromPhoto: x.fromPhoto || "",
         type: x.type || "",
         text: x.text || "",
+        postId: x.postId || "",
         read: !!x.read,
         t: x.createdAt && x.createdAt.seconds ? x.createdAt.seconds : Math.floor(Date.now() / 1000)
       });
