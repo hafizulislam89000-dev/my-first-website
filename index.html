@@ -208,6 +208,7 @@ likes: 0,
     function showPost(id, data) {
       const card = document.createElement("div");
       card.className = "card";
+      card.id = "post-" + id;
 
       const head = document.createElement("div");
       head.className = "postHead";
