@@ -3010,5 +3010,57 @@ if (postsEl) {
 }
 window.openChat = openChat;
   </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, where, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = getApp();
+const db = getFirestore(app);
+const auth = getAuth(app);
+let stop = null;
+let lastSnap = null;
+let myId = null;
+
+function findBtn() {
+  const bs = document.querySelectorAll("button");
+  for (let i = 0; i < bs.length; i++) {
+    if (bs[i].textContent.indexOf("💬 মেসেজ") === 0) { return bs[i]; }
+  }
+  return null;
+}
+
+function countUnread() {
+  let n = 0;
+  if (!lastSnap || !myId) { return 0; }
+  lastSnap.forEach(function (d) {
+    const c = d.data();
+    if (!c.lastAt || !c.lastFrom || c.lastFrom === myId) { return; }
+    let r = 0;
+    try { r = Number(localStorage.getItem("chatRead_" + d.id)) || 0; } catch (e) { r = 0; }
+    if (c.lastAt.toMillis() > r) { n++; }
+  });
+  return n;
+}
+
+function paint() {
+  const b = findBtn();
+  if (!b) { return; }
+  const n = countUnread();
+  b.textContent = n > 0 ? "💬 মেসেজ 🔴 " + n + " নতুন" : "💬 মেসেজ";
+}
+
+onAuthStateChanged(auth, function (u) {
+  if (stop) { stop(); stop = null; }
+  lastSnap = null;
+  myId = u ? u.uid : null;
+  if (!u) { return; }
+  stop = onSnapshot(query(collection(db, "chats"), where("members", "array-contains", u.uid), limit(50)), function (snap) {
+    lastSnap = snap;
+    paint();
+  }, function () {});
+});
+setInterval(paint, 2000);
+  </script>
 </body>
                                        </html>
