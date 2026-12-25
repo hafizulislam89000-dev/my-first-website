@@ -2715,5 +2715,90 @@ window.addEditBtn = function (card, actions, postId, data) {
   document.head.appendChild(s);
 })();
 </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, getDocs, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const db = getFirestore(getApp());
+const postsEl = document.getElementById("posts");
+if (postsEl) {
+  const box = document.createElement("div");
+  box.style.cssText = "background:#fff;border-radius:16px;padding:12px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.1);";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.placeholder = "🔍 মানুষ খুঁজুন (নাম লিখুন)";
+  input.style.cssText = "width:100%;box-sizing:border-box;padding:10px 14px;font-size:15px;border:1px solid #ccd0d5;border-radius:20px;background:#f0f2f5;outline:none;";
+  const list = document.createElement("div");
+  box.appendChild(input);
+  box.appendChild(list);
+  postsEl.parentNode.insertBefore(box, postsEl);
+
+  let people = null;
+  async function loadPeople() {
+    if (people) { return; }
+    people = [];
+    try {
+      const snap = await getDocs(query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(200)));
+      const seen = {};
+      snap.forEach(function (d) {
+        const x = d.data();
+        if (x.authorId && !seen[x.authorId]) {
+          seen[x.authorId] = true;
+          people.push({ uid: x.authorId, name: x.authorName || "ব্যবহারকারী", photo: x.authorPhoto || "" });
+        }
+      });
+    } catch (e) {
+      people = null;
+    }
+  }
+
+  function row(p) {
+    const r = document.createElement("div");
+    r.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid #eee;cursor:pointer;";
+    let av;
+    if (p.photo) {
+      av = document.createElement("img");
+      av.src = p.photo;
+    } else {
+      av = document.createElement("div");
+      av.textContent = (p.name || "?").charAt(0).toUpperCase();
+      av.style.cssText = "background:#0288d1;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;";
+    }
+    av.style.width = "40px";
+    av.style.height = "40px";
+    av.style.borderRadius = "50%";
+    av.style.objectFit = "cover";
+    av.style.flex = "none";
+    const nm = document.createElement("div");
+    nm.textContent = p.name;
+    nm.style.fontWeight = "600";
+    r.appendChild(av);
+    r.appendChild(nm);
+    r.addEventListener("click", function () {
+      input.value = "";
+      list.innerHTML = "";
+      if (window.openProfile) { window.openProfile(p.uid, p.name, p.photo); }
+    });
+    return r;
+  }
+
+  input.addEventListener("focus", loadPeople);
+  input.addEventListener("input", async function () {
+    await loadPeople();
+    const q = input.value.trim().toLowerCase();
+    list.innerHTML = "";
+    if (!q || !people) { return; }
+    const found = people.filter(function (p) { return p.name.toLowerCase().indexOf(q) !== -1; }).slice(0, 8);
+    if (found.length === 0) {
+      const none = document.createElement("div");
+      none.textContent = "কাউকে পাওয়া যায়নি";
+      none.style.cssText = "padding:10px 4px;color:#65676b;";
+      list.appendChild(none);
+      return;
+    }
+    found.forEach(function (p) { list.appendChild(row(p)); });
+  });
+}
+</script>
 </body>
                                        </html>
