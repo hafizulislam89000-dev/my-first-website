@@ -2800,5 +2800,213 @@ if (postsEl) {
   });
 }
 </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, addDoc, getDocs, query, where, orderBy, limit, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = getApp();
+const db = getFirestore(app);
+const auth = getAuth(app);
+let me = null;
+let overlay = null;
+let unsub = null;
+let people = null;
+
+function el(tag, css, text) {
+  const e = document.createElement(tag);
+  if (css) { e.style.cssText = css; }
+  if (text) { e.textContent = text; }
+  return e;
+}
+
+function avatar(photo, name, size) {
+  let a;
+  if (photo) {
+    a = document.createElement("img");
+    a.src = photo;
+  } else {
+    a = el("div", "background:#0288d1;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;", (name || "?").charAt(0).toUpperCase());
+  }
+  a.style.width = size + "px";
+  a.style.height = size + "px";
+  a.style.borderRadius = "50%";
+  a.style.objectFit = "cover";
+  a.style.flex = "none";
+  return a;
+}
+
+function header(title, onBack, photo, name) {
+  const h = el("div", "background:#1877f2;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;flex:none;");
+  const back = el("button", "border:none;border-radius:16px;padding:8px 14px;font-size:14px;background:#e4e6eb;color:#050505;", "← ফিরুন");
+  back.addEventListener("click", onBack);
+  h.appendChild(back);
+  if (name) { h.appendChild(avatar(photo, name, 34)); }
+  h.appendChild(el("div", "font-size:17px;font-weight:bold;", title));
+  return h;
+}
+
+function closeAll() {
+  if (unsub) { unsub(); unsub = null; }
+  if (overlay) { overlay.remove(); overlay = null; }
+}
+
+async function loadPeople() {
+  if (people) { return people; }
+  people = [];
+  try {
+    const snap = await getDocs(query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(200)));
+    const seen = {};
+    snap.forEach(function (d) {
+      const x = d.data();
+      if (x.authorId && !seen[x.authorId]) {
+        seen[x.authorId] = true;
+        people.push({ uid: x.authorId, name: x.authorName || "ব্যবহারকারী", photo: x.authorPhoto || "" });
+      }
+    });
+  } catch (e) {
+    people = [];
+  }
+  return people;
+}
+
+async function showInbox() {
+  if (unsub) { unsub(); unsub = null; }
+  overlay.innerHTML = "";
+  overlay.appendChild(header("মেসেজ", closeAll));
+  const body = el("div", "flex:1;overflow-y:auto;padding:12px;");
+  overlay.appendChild(body);
+  body.appendChild(el("div", "font-weight:bold;margin:4px 0 8px;", "আপনার কথোপকথন"));
+  const chatsBox = el("div", "background:#fff;border-radius:12px;padding:4px 12px;");
+  body.appendChild(chatsBox);
+  chatsBox.appendChild(el("div", "padding:10px 0;color:#65676b;", "লোড হচ্ছে..."));
+  body.appendChild(el("div", "font-weight:bold;margin:16px 0 8px;", "নতুন মেসেজ পাঠান"));
+  const peopleBox = el("div", "background:#fff;border-radius:12px;padding:4px 12px;");
+  body.appendChild(peopleBox);
+
+  try {
+    const snap = await getDocs(query(collection(db, "chats"), where("members", "array-contains", me.uid), limit(50)));
+    const items = [];
+    snap.forEach(function (d) {
+      const c = d.data();
+      if (c.lastAt) { items.push(c); }
+    });
+    items.sort(function (a, b) { return b.lastAt.toMillis() - a.lastAt.toMillis(); });
+    chatsBox.innerHTML = "";
+    if (items.length === 0) {
+      chatsBox.appendChild(el("div", "padding:10px 0;color:#65676b;", "এখনো কোনো মেসেজ নেই"));
+    }
+    items.forEach(function (c) {
+      const other = c.members.filter(function (m) { return m !== me.uid; })[0];
+      const nm = (c.names && c.names[other]) || "ব্যবহারকারী";
+      const ph = (c.photos && c.photos[other]) || "";
+      const r = el("div", "display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #eee;cursor:pointer;");
+      r.appendChild(avatar(ph, nm, 44));
+      const t = el("div", "min-width:0;");
+      t.appendChild(el("div", "font-weight:600;", nm));
+      t.appendChild(el("div", "color:#65676b;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", c.lastText || ""));
+      r.appendChild(t);
+      r.addEventListener("click", function () { openChat(other, nm, ph); });
+      chatsBox.appendChild(r);
+    });
+  } catch (e) {
+    chatsBox.innerHTML = "";
+    chatsBox.appendChild(el("div", "padding:10px 0;color:#c00;", "লোড করা যায়নি"));
+  }
+
+  const list = await loadPeople();
+  const others = list.filter(function (p) { return p.uid !== me.uid; });
+  if (others.length === 0) {
+    peopleBox.appendChild(el("div", "padding:10px 0;color:#65676b;", "কাউকে পাওয়া যায়নি"));
+  }
+  others.forEach(function (p) {
+    const r = el("div", "display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #eee;cursor:pointer;");
+    r.appendChild(avatar(p.photo, p.name, 40));
+    r.appendChild(el("div", "font-weight:600;", p.name));
+    r.addEventListener("click", function () { openChat(p.uid, p.name, p.photo); });
+    peopleBox.appendChild(r);
+  });
+}
+
+async function openChat(uid, name, photo) {
+  if (unsub) { unsub(); unsub = null; }
+  overlay.innerHTML = "";
+  overlay.appendChild(header(name, showInbox, photo, name));
+  const msgs = el("div", "flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px;");
+  overlay.appendChild(msgs);
+  const bar = el("div", "flex:none;display:flex;gap:8px;padding:10px;background:#fff;border-top:1px solid #ddd;");
+  const input = el("input", "flex:1;min-width:0;padding:10px 14px;font-size:15px;border:1px solid #ccd0d5;border-radius:20px;background:#f0f2f5;outline:none;");
+  input.type = "text";
+  input.placeholder = "মেসেজ লিখুন...";
+  const send = el("button", "border:none;border-radius:20px;padding:10px 18px;font-size:15px;background:#1877f2;color:#fff;", "পাঠান");
+  bar.appendChild(input);
+  bar.appendChild(send);
+  overlay.appendChild(bar);
+
+  const ids = [me.uid, uid].sort();
+  const cid = ids[0] + "_" + ids[1];
+  const chatRef = doc(db, "chats", cid);
+  const names = {};
+  const photos = {};
+  names[me.uid] = me.displayName || "ব্যবহারকারী";
+  photos[me.uid] = me.photoURL || "";
+  names[uid] = name;
+  photos[uid] = photo || "";
+
+  try {
+    await setDoc(chatRef, { members: ids, names: names, photos: photos }, { merge: true });
+  } catch (e) {
+    msgs.appendChild(el("div", "color:#c00;", "চ্যাট খোলা যায়নি"));
+    return;
+  }
+
+  unsub = onSnapshot(query(collection(db, "chats", cid, "messages"), orderBy("createdAt", "asc"), limit(200)), function (snap) {
+    msgs.innerHTML = "";
+    snap.forEach(function (d) {
+      const m = d.data();
+      const mine = m.from === me.uid;
+      const b = el("div", "max-width:78%;padding:8px 12px;border-radius:16px;word-wrap:break-word;" + (mine ? "align-self:flex-end;background:#1877f2;color:#fff;" : "align-self:flex-start;background:#e4e6eb;color:#050505;"));
+      b.textContent = m.text;
+      msgs.appendChild(b);
+    });
+    msgs.scrollTop = msgs.scrollHeight;
+  }, function () {
+    msgs.appendChild(el("div", "color:#c00;", "মেসেজ লোড করা যায়নি"));
+  });
+
+  async function doSend() {
+    const text = input.value.trim();
+    if (!text) { return; }
+    input.value = "";
+    try {
+      await setDoc(chatRef, { members: ids, names: names, photos: photos, lastText: text.slice(0, 80), lastAt: serverTimestamp() }, { merge: true });
+      await addDoc(collection(db, "chats", cid, "messages"), { from: me.uid, text: text, createdAt: serverTimestamp() });
+    } catch (e) {
+      input.value = text;
+    }
+  }
+  send.addEventListener("click", doSend);
+  input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { doSend(); } });
+}
+
+function openInbox() {
+  if (!me || overlay) { return; }
+  overlay = el("div", "position:fixed;top:0;left:0;right:0;bottom:0;z-index:1300;background:#f0f2f5;display:flex;flex-direction:column;");
+  document.body.appendChild(overlay);
+  showInbox();
+}
+
+const postsEl = document.getElementById("posts");
+if (postsEl) {
+  const btn = el("button", "display:none;width:100%;box-sizing:border-box;margin:12px 0;padding:12px;font-size:16px;font-weight:bold;border:none;border-radius:16px;background:#1877f2;color:#fff;", "💬 মেসেজ");
+  btn.addEventListener("click", openInbox);
+  postsEl.parentNode.insertBefore(btn, postsEl);
+  onAuthStateChanged(auth, function (u) {
+    me = u;
+    btn.style.display = u ? "block" : "none";
+  });
+}
+window.openChat = openChat;
+  </script>
 </body>
                                        </html>
