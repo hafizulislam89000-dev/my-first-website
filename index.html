@@ -2864,6 +2864,15 @@ async function loadPeople() {
         people.push({ uid: x.authorId, name: x.authorName || "ব্যবহারকারী", photo: x.authorPhoto || "" });
       }
     });
+    try {
+      const ps = await getDocs(query(collection(db, "profiles"), limit(200)));
+      ps.forEach(function (d) {
+        if (!seen[d.id]) {
+          seen[d.id] = true;
+          people.push({ uid: d.id, name: d.data().name || "ব্যবহারকারী", photo: d.data().photo || "" });
+        }
+      });
+    } catch (e2) {}
   } catch (e) {
     people = [];
   }
