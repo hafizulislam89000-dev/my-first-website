@@ -2970,6 +2970,7 @@ async function openChat(uid, name, photo) {
       msgs.appendChild(b);
     });
     msgs.scrollTop = msgs.scrollHeight;
+    try { localStorage.setItem("chatRead_" + cid, String(Date.now())); } catch (e) {}
   }, function () {
     msgs.appendChild(el("div", "color:#c00;", "মেসেজ লোড করা যায়নি"));
   });
