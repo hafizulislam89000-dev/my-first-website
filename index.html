@@ -2946,6 +2946,7 @@ async function openChat(uid, name, photo) {
   const ids = [me.uid, uid].sort();
   const cid = ids[0] + "_" + ids[1];
   const chatRef = doc(db, "chats", cid);
+  try { localStorage.setItem("chatRead_" + cid, String(Date.now())); } catch (e) {}
   const names = {};
   const photos = {};
   names[me.uid] = me.displayName || "ব্যবহারকারী";
