@@ -2979,7 +2979,7 @@ async function openChat(uid, name, photo) {
     if (!text) { return; }
     input.value = "";
     try {
-      await setDoc(chatRef, { members: ids, names: names, photos: photos, lastText: text.slice(0, 80), lastAt: serverTimestamp() }, { merge: true });
+      await setDoc(chatRef, { members: ids, names: names, photos: photos, lastText: text.slice(0, 80), lastFrom: me.uid, lastAt: serverTimestamp() }, { merge: true });
       await addDoc(collection(db, "chats", cid, "messages"), { from: me.uid, text: text, createdAt: serverTimestamp() });
     } catch (e) {
       input.value = text;
