@@ -3062,5 +3062,20 @@ onAuthStateChanged(auth, function (u) {
 });
 setInterval(paint, 2000);
   </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = getApp();
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+onAuthStateChanged(auth, function (u) {
+  if (!u) { return; }
+  const nm = u.displayName || (u.email ? u.email.split("@")[0] : "ব্যবহারকারী");
+  setDoc(doc(db, "profiles", u.uid), { name: nm, photo: u.photoURL || "", seenAt: serverTimestamp() }, { merge: true }).catch(function () {});
+});
+  </script>
 </body>
                                        </html>
