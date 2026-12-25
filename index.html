@@ -2498,6 +2498,98 @@ function closeViewer() {
   renderBar();
 }
 
+    const vBtn = document.createElement("button");
+vBtn.style.cssText = "display:none;position:absolute;left:12px;bottom:16px;z-index:7;padding:8px 14px;font-size:15px;border-radius:18px;border:none;background:rgba(0,0,0,0.6);color:#fff;";
+col.appendChild(vBtn);
+const vPanel = document.createElement("div");
+vPanel.style.cssText = "display:none;position:absolute;left:0;right:0;bottom:0;max-height:60%;overflow-y:auto;z-index:8;background:#fff;border-radius:16px 16px 0 0;padding:12px;color:#050505;";
+col.appendChild(vPanel);
+let vTok = 0;
+let vList = [];
+
+function recordView(it, g) {
+  vTok += 1;
+  vBtn.style.display = "none";
+  vPanel.style.display = "none";
+  setDoc(doc(db, "storyViews", it.id + "_" + me.uid), { storyId: it.id, authorId: g.id, viewerId: me.uid, name: me.displayName || "ব্যবহারকারী", photo: me.photoURL || "", at: serverTimestamp() }).catch(function () {});
+}
+
+async function showViewers(it) {
+  vPanel.style.display = "none";
+  vBtn.style.display = "block";
+  vBtn.textContent = "👁️ ...";
+  const my = ++vTok;
+  try {
+    const snap = await getDocs(query(collection(db, "storyViews"), where("storyId", "==", it.id), where("authorId", "==", me.uid)));
+    if (my !== vTok) { return; }
+    vList = [];
+    snap.forEach(function (d) { vList.push(d.data()); });
+    vList.sort(function (a, b) { return ((b.at && b.at.seconds) || 0) - ((a.at && a.at.seconds) || 0); });
+    vBtn.textContent = "👁️ " + bn(vList.length) + " জন দেখেছে";
+  } catch (e) {
+    if (my === vTok) { vBtn.textContent = "👁️ দেখা যায়নি"; }
+  }
+}
+
+vBtn.addEventListener("click", function () {
+  tok += 1;
+  clearTimeout(timer);
+  const vv = media.querySelector("video");
+  if (vv) { vv.pause(); }
+  vPanel.innerHTML = "";
+  const title = document.createElement("div");
+  title.textContent = "যারা দেখেছে (" + bn(vList.length) + ")";
+  title.style.cssText = "font-weight:bold;font-size:16px;margin-bottom:8px;";
+  vPanel.appendChild(title);
+  if (vList.length === 0) {
+    const none = document.createElement("div");
+    none.textContent = "এখনো কেউ দেখেনি";
+    none.style.cssText = "padding:10px 0;color:#65676b;";
+    vPanel.appendChild(none);
+  }
+  vList.forEach(function (v) {
+    const r = document.createElement("div");
+    r.style.cssText = "display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eee;";
+    let a;
+    if (v.photo) {
+      a = document.createElement("img");
+      a.src = v.photo;
+    } else {
+      a = document.createElement("div");
+      a.textContent = (v.name || "?").charAt(0).toUpperCase();
+      a.style.cssText = "background:#0288d1;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;";
+    }
+    a.style.width = "36px";
+    a.style.height = "36px";
+    a.style.borderRadius = "50%";
+    a.style.objectFit = "cover";
+    a.style.flex = "none";
+    const n = document.createElement("div");
+    n.style.cssText = "flex:1;min-width:0;";
+    const n1 = document.createElement("div");
+    n1.textContent = v.name || "ব্যবহারকারী";
+    n1.style.fontWeight = "600";
+    n.appendChild(n1);
+    if (v.at && v.at.seconds) {
+      const n2 = document.createElement("div");
+      n2.textContent = ago(v.at.seconds);
+      n2.style.cssText = "font-size:12px;color:#65676b;";
+      n.appendChild(n2);
+    }
+    r.appendChild(a);
+    r.appendChild(n);
+    vPanel.appendChild(r);
+  });
+  const cl = document.createElement("button");
+  cl.textContent = "বন্ধ করুন";
+  cl.style.cssText = "width:100%;margin-top:10px;padding:10px;font-size:15px;border:none;border-radius:12px;background:#e4e6eb;color:#050505;";
+  cl.addEventListener("click", function () {
+    vPanel.style.display = "none";
+    showItem();
+  });
+  vPanel.appendChild(cl);
+  vPanel.style.display = "block";
+});
 zoneL.addEventListener("click", prevItem);
 zoneR.addEventListener("click", nextItem);
 closeBtn.addEventListener("click", closeViewer);
