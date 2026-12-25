@@ -2708,5 +2708,12 @@ window.addEditBtn = function (card, actions, postId, data) {
   actions.appendChild(btn);
 };
 </script>
+  <script>
+(function () {
+  const s = document.createElement("style");
+  s.textContent = ".actions{display:flex;flex-wrap:wrap;gap:8px;} .actions button{white-space:nowrap;padding:8px 14px;font-size:14px;flex:1 1 auto;}";
+  document.head.appendChild(s);
+})();
+</script>
 </body>
                                        </html>
