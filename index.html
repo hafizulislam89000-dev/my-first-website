@@ -3196,7 +3196,7 @@ const auth = getAuth(getApp());
 const db = getFirestore(getApp());
 
 const btn = document.createElement("button");
-btn.textContent = "✏️ নাম বদলাও";
+btn.textContent = "✏️"; btn.title = "নাম বদলাও";
 btn.className = "light";
 btn.style.cssText = "display:none;margin-left:6px;";
 const area = document.getElementById("authArea") || document.body;
