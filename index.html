@@ -2328,6 +2328,8 @@ fileInput.addEventListener("change", async function () {
       authorPhoto: me.photoURL || "",
       mediaUrl: j.secure_url,
       mediaType: isVideo ? "video" : "image",
+      musicUrl: music ? music.url : "",
+      musicName: music ? music.name : "",
       createdAt: serverTimestamp()
     });
   } catch (e) {
