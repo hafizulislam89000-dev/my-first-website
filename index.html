@@ -3187,5 +3187,42 @@ onAuthStateChanged(auth, function (u) {
   setDoc(doc(db, "profiles", u.uid), { name: nm, photo: u.photoURL || "", seenAt: serverTimestamp() }, { merge: true }).catch(function () {});
 });
   </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const auth = getAuth(getApp());
+const db = getFirestore(getApp());
+
+const btn = document.createElement("button");
+btn.textContent = "✏️ নাম বদলাও";
+btn.className = "light";
+btn.style.cssText = "display:none;margin-left:6px;";
+const area = document.getElementById("authArea") || document.body;
+area.appendChild(btn);
+
+onAuthStateChanged(auth, function (u) {
+  btn.style.display = u ? "inline-block" : "none";
+});
+
+btn.addEventListener("click", async function () {
+  const u = auth.currentUser;
+  if (!u) { alert("আগে লগইন করুন।"); return; }
+  const input = prompt("আপনার নতুন নাম লিখুন:", u.displayName || "");
+  if (input === null) { return; }
+  const nm = input.trim();
+  if (nm.length < 2 || nm.length > 40) { alert("নাম ২ থেকে ৪০ অক্ষরের মধ্যে হতে হবে।"); return; }
+  try {
+    await updateProfile(u, { displayName: nm });
+    await setDoc(doc(db, "profiles", u.uid), { name: nm, photo: u.photoURL || "", seenAt: serverTimestamp() }, { merge: true });
+    const el = document.getElementById("userName");
+    if (el) { el.textContent = nm; }
+    alert("নাম বদলে গেছে। নতুন পোস্ট, কমেন্ট ও মেসেজে নতুন নাম দেখাবে। পুরোনো পোস্টে আগের নাম থাকবে।");
+  } catch (e) {
+    alert("নাম বদলানো যায়নি। আবার চেষ্টা করুন।");
+  }
+});
+  </script>
 </body>
                                        </html>
