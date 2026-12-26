@@ -2314,7 +2314,8 @@ fileInput.addEventListener("change", async function () {
   if (!isVideo && !isImage) { alert("শুধু ছবি বা ভিডিও দেওয়া যাবে।"); return; }
   if (isImage && file.size > 10 * 1024 * 1024) { alert("ছবি ১০ MB এর বেশি হতে পারবে না।"); return; }
   if (isVideo && file.size > 50 * 1024 * 1024) { alert("ভিডিও ৫০ MB এর বেশি হতে পারবে না।"); return; }
-  t: x.createdAt && x.createdAt.seconds ? x.createdAt.seconds : Math.floor(Date.now() / 1000)
+  const music = isImage ? await askMusic(file) : null;
+  if (music === false) { return; }
   if (addLabel) { addLabel.textContent = "আপলোড হচ্ছে..."; }
   try {
     const fd = new FormData();
