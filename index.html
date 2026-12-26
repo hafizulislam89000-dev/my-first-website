@@ -3281,5 +3281,29 @@ if (inApp) {
   });
 }
   </script>
+  <script>
+(function () {
+  function isMail(t) {
+    return t && t.tagName === "INPUT" && /mail|ইমেইল/i.test((t.type || "") + " " + (t.id || "") + " " + (t.name || "") + " " + (t.placeholder || ""));
+  }
+  function clean(t) {
+    const v = t.value;
+    const c = v.replace(/\s+/g, "").replace(/[,;.]+$/, "");
+    if (c !== v) { t.value = c; }
+  }
+  function cleanAll() {
+    document.querySelectorAll("input").forEach(function (t) { if (isMail(t)) { clean(t); } });
+  }
+  document.addEventListener("input", function (e) {
+    if (isMail(e.target)) {
+      const v = e.target.value;
+      const c = v.replace(/\s+/g, "");
+      if (c !== v) { e.target.value = c; }
+    }
+  }, true);
+  document.addEventListener("focusout", function (e) { if (isMail(e.target)) { clean(e.target); } }, true);
+  document.addEventListener("click", cleanAll, true);
+})();
+    </script>
 </body>
                                        </html>
