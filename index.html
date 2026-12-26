@@ -3224,5 +3224,62 @@ btn.addEventListener("click", async function () {
   }
 });
   </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const ua = navigator.userAgent || "";
+const inApp = /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|; wv\)/i.test(ua);
+
+if (inApp) {
+  const bar = document.createElement("div");
+  bar.style.cssText = "display:none;background:#fff3cd;color:#664d03;padding:12px 14px;font-size:15px;line-height:1.5;border-bottom:2px solid #ffda6a;";
+  const msg = document.createElement("div");
+  msg.textContent = "⚠️ আপনি Facebook বা Messenger এর ভেতরের ব্রাউজারে আছেন। এখানে Google দিয়ে লগইন কাজ নাও করতে পারে। নিচের বোতামে Chrome এ খুলুন, অথবা ইমেইল দিয়ে নতুন অ্যাকাউন্ট খুলুন।";
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;";
+
+  function mk(label, bg, color) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.style.cssText = "border:none;border-radius:18px;padding:9px 16px;font-size:15px;background:" + bg + ";color:" + color + ";";
+    return b;
+  }
+  const openB = mk("🌐 Chrome এ খুলুন", "#1877f2", "#fff");
+  const copyB = mk("📋 লিংক কপি করুন", "#e4e6eb", "#050505");
+  const hideB = mk("✕ বন্ধ", "#e4e6eb", "#050505");
+
+  openB.addEventListener("click", function () {
+    const url = location.href;
+    if (/android/i.test(ua)) {
+      location.href = "intent://" + location.host + location.pathname + location.search + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(url) + ";end";
+    } else {
+      alert("ওপরের বা নিচের তিন দাগের মেনু (⋯) চেপে \"ব্রাউজারে খুলুন\" বেছে নিন।");
+    }
+  });
+  copyB.addEventListener("click", function () {
+    const url = location.href;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () {
+        alert("লিংক কপি হয়েছে। এখন Chrome খুলে পেস্ট করুন।");
+      }, function () { prompt("এই লিংক কপি করুন:", url); });
+    } else {
+      prompt("এই লিংক কপি করুন:", url);
+    }
+  });
+  hideB.addEventListener("click", function () { bar.remove(); });
+
+  row.appendChild(openB);
+  row.appendChild(copyB);
+  row.appendChild(hideB);
+  bar.appendChild(msg);
+  bar.appendChild(row);
+  document.body.insertBefore(bar, document.body.firstChild);
+
+  onAuthStateChanged(getAuth(getApp()), function (u) {
+    bar.style.display = u ? "none" : "block";
+  });
+}
+  </script>
 </body>
                                        </html>
