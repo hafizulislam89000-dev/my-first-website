@@ -2590,6 +2590,195 @@ vBtn.addEventListener("click", function () {
   vPanel.appendChild(cl);
   vPanel.style.display = "block";
 });
+    let musicEl = null;
+
+function stopMusic() {
+  if (musicEl) {
+    try { musicEl.pause(); } catch (e) {}
+    musicEl = null;
+  }
+}
+
+function playMusic(it) {
+  stopMusic();
+  if (!it || !it.music) { return; }
+  const a = new Audio(it.music);
+  a.loop = true;
+  musicEl = a;
+  hTime.textContent = hTime.textContent + " · 🎵 " + (it.musicName || "গান");
+  const p = a.play();
+  if (p && p.catch) { p.catch(function () {}); }
+}
+
+const ADMIN_EMAIL = "mi0203649@gmail.com";
+
+function askMusic(file) {
+  return new Promise(function (resolve) {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:1400;background:#111;color:#fff;display:flex;flex-direction:column;padding:14px;gap:10px;";
+    const pv = document.createElement("img");
+    pv.src = URL.createObjectURL(file);
+    pv.style.cssText = "flex:none;max-width:100%;max-height:28%;object-fit:contain;border-radius:12px;align-self:center;";
+    const title = document.createElement("div");
+    title.textContent = "🎵 স্টোরির জন্য গান বেছে নিন";
+    title.style.cssText = "flex:none;font-size:17px;font-weight:bold;text-align:center;";
+    const list = document.createElement("div");
+    list.style.cssText = "flex:1;overflow-y:auto;background:#222;border-radius:12px;padding:4px 10px;min-height:80px;";
+    const btns = document.createElement("div");
+    btns.style.cssText = "flex:none;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;";
+    function mkBtn(label, bg, color) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.style.cssText = "border:none;border-radius:22px;padding:12px 20px;font-size:16px;background:" + bg + ";color:" + color + ";";
+      return b;
+    }
+    const bPost = mkBtn("✅ স্টোরি দিন", "#1877f2", "#fff");
+    const bCancel = mkBtn("✕ বাতিল", "#e4e6eb", "#050505");
+    btns.appendChild(bPost);
+    btns.appendChild(bCancel);
+
+    let chosen = null;
+    let prev = null;
+    let paints = [];
+    function stopPrev() {
+      if (prev) {
+        try { prev.pause(); } catch (e) {}
+        prev = null;
+      }
+    }
+    function paint() { paints.forEach(function (f) { f(); }); }
+    function done(v) {
+      stopPrev();
+      URL.revokeObjectURL(pv.src);
+      wrap.remove();
+      resolve(v);
+    }
+
+    function addRow(label, song, docId) {
+      const r = document.createElement("div");
+      r.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #333;cursor:pointer;";
+      const play = document.createElement("button");
+      play.textContent = "▶";
+      play.style.cssText = "flex:none;width:36px;height:36px;border-radius:18px;border:none;background:#444;color:#fff;font-size:15px;";
+      if (!song) { play.style.visibility = "hidden"; }
+      const nm = document.createElement("div");
+      nm.textContent = label;
+      nm.style.cssText = "flex:1;min-width:0;font-size:16px;";
+      const mark = document.createElement("div");
+      mark.style.cssText = "flex:none;font-size:18px;";
+      r.appendChild(play);
+      r.appendChild(nm);
+      r.appendChild(mark);
+      if (song && docId && me && me.email === ADMIN_EMAIL) {
+        const del = document.createElement("button");
+        del.textContent = "🗑️";
+        del.style.cssText = "flex:none;border:none;background:transparent;font-size:18px;";
+        del.addEventListener("click", async function (ev) {
+          ev.stopPropagation();
+          if (!confirm("এই গানটি তালিকা থেকে মুছবেন?")) { return; }
+          try {
+            await deleteDoc(doc(db, "music", docId));
+            if (chosen && chosen.url === song.url) { chosen = null; }
+            stopPrev();
+            loadList();
+          } catch (e) { alert("মোছা যায়নি।"); }
+        });
+        r.appendChild(del);
+      }
+      paints.push(function () {
+        const on = song ? (chosen && chosen.url === song.url) : !chosen;
+        mark.textContent = on ? "✅" : "";
+        r.style.background = on ? "#2a3b55" : "transparent";
+      });
+      r.addEventListener("click", function () { chosen = song; paint(); });
+      play.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (prev && prev.src === song.url && !prev.paused) { stopPrev(); play.textContent = "▶"; return; }
+        stopPrev();
+        const a = new Audio(song.url);
+        prev = a;
+        const p = a.play();
+        if (p && p.catch) { p.catch(function () {}); }
+        play.textContent = "⏸";
+        a.addEventListener("ended", function () { play.textContent = "▶"; });
+      });
+      list.appendChild(r);
+    }
+
+    async function loadList() {
+      list.innerHTML = "";
+      paints = [];
+      addRow("🚫 গান ছাড়া", null, null);
+      try {
+        const snap = await getDocs(collection(db, "music"));
+        const arr = [];
+        snap.forEach(function (d) { arr.push({ id: d.id, data: d.data() }); });
+        arr.sort(function (a, b) {
+          return ((b.data.createdAt && b.data.createdAt.seconds) || 0) - ((a.data.createdAt && a.data.createdAt.seconds) || 0);
+        });
+        arr.forEach(function (x) {
+          if (x.data.url) { addRow("🎵 " + (x.data.name || "গান"), { url: x.data.url, name: x.data.name || "গান" }, x.id); }
+        });
+        if (arr.length === 0) {
+          const e = document.createElement("div");
+          e.textContent = "এখনো কোনো গান যোগ করা হয়নি।";
+          e.style.cssText = "padding:12px 4px;color:#aaa;";
+          list.appendChild(e);
+        }
+      } catch (e) {
+        const er = document.createElement("div");
+        er.textContent = "গানের তালিকা লোড করা যায়নি।";
+        er.style.cssText = "padding:12px 4px;color:#f88;";
+        list.appendChild(er);
+      }
+      paint();
+    }
+
+    if (me && me.email === ADMIN_EMAIL) {
+      const pick = document.createElement("input");
+      pick.type = "file";
+      pick.accept = "audio/*";
+      pick.style.display = "none";
+      const bAdd = mkBtn("➕ গান যোগ (অ্যাডমিন)", "#fff", "#050505");
+      bAdd.addEventListener("click", function () { pick.click(); });
+      pick.addEventListener("change", async function () {
+        const f = pick.files && pick.files[0];
+        pick.value = "";
+        if (!f) { return; }
+        if (f.size > 10 * 1024 * 1024) { alert("গান ১০ MB এর বেশি হতে পারবে না।"); return; }
+        const nameIn = prompt("গানের নাম লিখুন:", (f.name || "গান").replace(/\.[^.]+$/, "").slice(0, 40));
+        if (nameIn === null) { return; }
+        bAdd.disabled = true;
+        bAdd.textContent = "আপলোড হচ্ছে...";
+        try {
+          const fd = new FormData();
+          fd.append("file", f);
+          fd.append("upload_preset", PRESET);
+          const res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/auto/upload", { method: "POST", body: fd });
+          const j = await res.json();
+          if (!j.secure_url) { throw new Error("upload"); }
+          await addDoc(collection(db, "music"), { name: nameIn.trim().slice(0, 40) || "গান", url: j.secure_url, createdAt: serverTimestamp(), by: me.uid });
+          await loadList();
+        } catch (e) {
+          alert("গান যোগ করা যায়নি। আবার চেষ্টা করুন।");
+        }
+        bAdd.disabled = false;
+        bAdd.textContent = "➕ গান যোগ (অ্যাডমিন)";
+      });
+      btns.appendChild(bAdd);
+      btns.appendChild(pick);
+    }
+
+    bPost.addEventListener("click", function () { done(chosen); });
+    bCancel.addEventListener("click", function () { done(false); });
+    wrap.appendChild(pv);
+    wrap.appendChild(title);
+    wrap.appendChild(list);
+    wrap.appendChild(btns);
+    document.body.appendChild(wrap);
+    loadList();
+  });
+      }
 zoneL.addEventListener("click", prevItem);
 zoneR.addEventListener("click", nextItem);
 closeBtn.addEventListener("click", closeViewer);
