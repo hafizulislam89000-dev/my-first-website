@@ -2284,7 +2284,7 @@ async function loadStories() {
         id: d.id,
         url: x.mediaUrl,
         type: x.mediaType || "image",
-        t: x.createdAt && x.createdAt.seconds ? x.createdAt.seconds : Math.floor(Date.now() / 1000)
+        t: x.createdAt && x.createdAt.seconds ? x.createdAt.seconds : Math.floor(Date.now() / 1000),
         music: x.musicUrl || "",
         musicName: x.musicName || ""
       });
