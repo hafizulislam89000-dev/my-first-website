@@ -2501,6 +2501,7 @@ function closeViewer() {
   clearTimeout(timer);
   media.innerHTML = "";
   ov.style.display = "none";
+  stopMusic();
   document.body.style.overflow = "";
   renderBar();
 }
