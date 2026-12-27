@@ -3668,5 +3668,133 @@ if (inApp) {
   document.addEventListener("click", cleanAll, true);
 })();
     </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const db = getFirestore(getApp());
+const auth = getAuth(getApp());
+let me = null;
+onAuthStateChanged(auth, function (u) { me = u; });
+
+let lastUid = "";
+const origOpen = window.openProfile;
+if (typeof origOpen === "function") {
+  window.openProfile = function (uid, name, photo) {
+    lastUid = uid || "";
+    return origOpen(uid, name, photo);
+  };
+}
+
+function findPage() {
+  const kids = Array.prototype.slice.call(document.body.children);
+  return kids.find(function (e) { return e.style && e.style.zIndex === "1100" && e.style.position === "fixed"; });
+}
+
+async function decorate(content, top, barTitle) {
+  top.dataset.dec = "1";
+  const own = barTitle && barTitle.textContent === "আমার প্রোফাইল";
+  const uid = own ? (me ? me.uid : "") : lastUid;
+  if (!uid) { return; }
+  let bio = "";
+  let cover = "";
+  try {
+    const s = await getDoc(doc(db, "profiles", uid));
+    if (s.exists()) {
+      bio = s.data().bio || "";
+      cover = s.data().cover || "";
+    }
+  } catch (e) {}
+
+  const cv = document.createElement("div");
+  cv.style.cssText = "height:140px;border-radius:12px 12px 0 0;background:#ccd0d5 center/cover no-repeat;margin-bottom:-12px;";
+  if (cover) { cv.style.backgroundImage = "url('" + cover + "')"; } else if (!own) { cv.style.display = "none"; }
+  content.insertBefore(cv, top);
+  if (cover || own) { top.style.borderRadius = "0 0 12px 12px"; }
+
+  const nameEl = top.children[1];
+  const bioEl = document.createElement("div");
+  bioEl.style.cssText = "margin-top:8px;font-size:15px;color:#4b4c4f;white-space:pre-wrap;";
+  function paintBio() {
+    bioEl.textContent = bio || (own ? "বায়ো যোগ করুন..." : "");
+    bioEl.style.color = bio ? "#4b4c4f" : "#8a8d91";
+  }
+  paintBio();
+  if (nameEl) { top.insertBefore(bioEl, nameEl.nextSibling); } else { top.appendChild(bioEl); }
+
+  if (own) {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;";
+    const bBio = document.createElement("button");
+    bBio.textContent = "✏️ বায়ো বদলাও";
+    bBio.style.cssText = "padding:8px 14px;font-size:14px;background:#e4e6eb;color:#1c1e21;border:none;border-radius:18px;";
+    const bCov = document.createElement("button");
+    bCov.textContent = "🖼️ কভার ছবি";
+    bCov.style.cssText = "padding:8px 14px;font-size:14px;background:#e4e6eb;color:#1c1e21;border:none;border-radius:18px;";
+    row.appendChild(bBio);
+    row.appendChild(bCov);
+    top.insertBefore(row, bioEl.nextSibling);
+
+    bBio.addEventListener("click", async function () {
+      const t = prompt("নিজের সম্পর্কে ছোট করে লিখুন (সর্বোচ্চ ১৫০ অক্ষর):", bio);
+      if (t === null) { return; }
+      const v = t.trim().slice(0, 150);
+      try {
+        await setDoc(doc(db, "profiles", uid), { bio: v }, { merge: true });
+        bio = v;
+        paintBio();
+      } catch (e) {
+        alert("বায়ো সেভ হয়নি। আবার চেষ্টা করুন।");
+      }
+    });
+
+    const fin = document.createElement("input");
+    fin.type = "file";
+    fin.accept = "image/*";
+    fin.style.display = "none";
+    top.appendChild(fin);
+    bCov.addEventListener("click", function () { fin.click(); });
+    fin.addEventListener("change", async function () {
+      const f = fin.files && fin.files[0];
+      fin.value = "";
+      if (!f) { return; }
+      if (f.size > 10 * 1024 * 1024) { alert("ছবি ১০ MB এর বেশি হতে পারবে না।"); return; }
+      bCov.disabled = true;
+      bCov.textContent = "আপলোড হচ্ছে...";
+      try {
+        const fd = new FormData();
+        fd.append("file", f);
+        fd.append("upload_preset", "hafizul_social");
+        const res = await fetch("https://api.cloudinary.com/v1_1/u9oiomeo/image/upload", { method: "POST", body: fd });
+        const j = await res.json();
+        if (!j.secure_url) { throw new Error("upload"); }
+        await setDoc(doc(db, "profiles", uid), { cover: j.secure_url }, { merge: true });
+        cv.style.display = "block";
+        cv.style.backgroundImage = "url('" + j.secure_url + "')";
+      } catch (e) {
+        alert("কভার ছবি দেওয়া যায়নি। আবার চেষ্টা করুন।");
+      }
+      bCov.disabled = false;
+      bCov.textContent = "🖼️ কভার ছবি";
+    });
+  }
+}
+
+function watch() {
+  const page = findPage();
+  if (!page || page.children.length < 2) { setTimeout(watch, 500); return; }
+  const barTitle = page.children[0].children[1];
+  const content = page.children[1];
+  const check = function () {
+    const top = content.firstElementChild;
+    if (top && top.tagName === "DIV" && top.children.length >= 2 && !top.dataset.dec && top.children[1].textContent !== "") {
+      decorate(content, top, barTitle);
+    }
+  };
+  new MutationObserver(check).observe(content, { childList: true });
+}
+watch();
+  </script>
 </body>
                                        </html>
