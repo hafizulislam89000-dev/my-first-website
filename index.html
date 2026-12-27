@@ -2428,6 +2428,7 @@ function showItem() {
   hName.textContent = g.id === me.uid ? "আপনি" : g.name;
   hTime.textContent = ago(it.t);
   playMusic(it);
+  if (g.id === me.uid) { showViewers(it); } else { recordView(it, g); }
   delBtn.style.display = g.id === me.uid ? "block" : "none";
   if (it.type === "video") {
     const v = document.createElement("video");
