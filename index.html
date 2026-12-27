@@ -2789,6 +2789,168 @@ function askMusic(file) {
     loadList();
   });
       }
+    function askEdit(file) {
+  return new Promise(function (resolve) {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:1450;background:#111;color:#fff;display:flex;flex-direction:column;padding:12px;gap:8px;";
+    const stage = document.createElement("div");
+    stage.style.cssText = "flex:1;min-height:0;display:flex;align-items:center;justify-content:center;";
+    const holder = document.createElement("div");
+    holder.style.cssText = "position:relative;line-height:0;overflow:hidden;border-radius:10px;touch-action:none;";
+    const img = document.createElement("img");
+    const url = URL.createObjectURL(file);
+    img.src = url;
+    img.style.cssText = "max-width:100%;max-height:calc(100vh - 230px);display:block;";
+    holder.appendChild(img);
+    stage.appendChild(holder);
+    const row1 = document.createElement("div");
+    row1.style.cssText = "flex:none;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;";
+    const row2 = document.createElement("div");
+    row2.style.cssText = "flex:none;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;";
+    const row3 = document.createElement("div");
+    row3.style.cssText = "flex:none;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;";
+    function mk(label, bg, color) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.style.cssText = "border:none;border-radius:20px;padding:10px 16px;font-size:15px;background:" + bg + ";color:" + color + ";";
+      return b;
+    }
+    const bText = mk("Aa লেখা", "#333", "#fff");
+    const bBig = mk("＋ বড়", "#333", "#fff");
+    const bSmall = mk("－ ছোট", "#333", "#fff");
+    const bDel = mk("🗑️ মুছুন", "#333", "#fff");
+    [bText, bBig, bSmall, bDel].forEach(function (b) { row1.appendChild(b); });
+    const colors = ["#ffffff", "#ffeb3b", "#ff5252", "#40c4ff", "#69f0ae", "#000000"];
+    let curColor = "#ffffff";
+    colors.forEach(function (c) {
+      const s = document.createElement("button");
+      s.style.cssText = "width:30px;height:30px;border-radius:15px;border:2px solid #888;background:" + c + ";";
+      s.addEventListener("click", function () {
+        curColor = c;
+        if (sel && sel.kind === "text") { sel.color = c; sel.el.style.color = c; }
+      });
+      row2.appendChild(s);
+    });
+    const emojis = ["😀", "😍", "😂", "🥰", "😎", "🔥", "❤️", "👍", "🎉", "🌙", "⭐", "🕌", "🤲", "🌹", "✨", "🎵"];
+    const emRow = document.createElement("div");
+    emRow.style.cssText = "flex:none;display:flex;gap:4px;overflow-x:auto;padding:2px 0;";
+    emojis.forEach(function (e) {
+      const b = document.createElement("button");
+      b.textContent = e;
+      b.style.cssText = "flex:none;border:none;background:#222;border-radius:10px;font-size:24px;padding:4px 8px;";
+      b.addEventListener("click", function () { addItem("emoji", e); });
+      emRow.appendChild(b);
+    });
+    const bNext = mk("➡️ পরের ধাপ", "#1877f2", "#fff");
+    const bCancel = mk("✕ বাতিল", "#e4e6eb", "#050505");
+    row3.appendChild(bNext);
+    row3.appendChild(bCancel);
+    wrap.appendChild(stage);
+    wrap.appendChild(row1);
+    wrap.appendChild(row2);
+    wrap.appendChild(emRow);
+    wrap.appendChild(row3);
+    document.body.appendChild(wrap);
+
+    const items = [];
+    let sel = null;
+    function mark() {
+      items.forEach(function (it) { it.el.style.outline = it === sel ? "2px dashed #fff" : "none"; });
+    }
+    function addItem(kind, value) {
+      const el = document.createElement("div");
+      el.textContent = value;
+      const it = { kind: kind, value: value, color: curColor, x: 0.5, y: 0.5, size: kind === "emoji" ? 56 : 30, el: el };
+      el.style.cssText = "position:absolute;transform:translate(-50%,-50%);white-space:pre;text-align:center;font-weight:bold;line-height:1.2;touch-action:none;padding:2px 6px;cursor:move;";
+      el.style.color = it.color;
+      el.style.textShadow = "0 0 4px #000,0 0 4px #000";
+      function place() {
+        el.style.left = (it.x * 100) + "%";
+        el.style.top = (it.y * 100) + "%";
+        el.style.fontSize = it.size + "px";
+      }
+      it.place = place;
+      place();
+      el.addEventListener("pointerdown", function (ev) {
+        sel = it;
+        mark();
+        try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+        const move = function (e2) {
+          const r = holder.getBoundingClientRect();
+          it.x = Math.min(1, Math.max(0, (e2.clientX - r.left) / r.width));
+          it.y = Math.min(1, Math.max(0, (e2.clientY - r.top) / r.height));
+          place();
+        };
+        const up = function () {
+          el.removeEventListener("pointermove", move);
+          el.removeEventListener("pointerup", up);
+        };
+        el.addEventListener("pointermove", move);
+        el.addEventListener("pointerup", up);
+        ev.preventDefault();
+      });
+      holder.appendChild(el);
+      items.push(it);
+      sel = it;
+      mark();
+    }
+    bText.addEventListener("click", function () {
+      const t = prompt("ছবির উপর কী লিখবেন?", "");
+      if (t && t.trim()) { addItem("text", t.trim()); }
+    });
+    bBig.addEventListener("click", function () { if (sel) { sel.size = Math.min(160, sel.size + 6); sel.place(); } });
+    bSmall.addEventListener("click", function () { if (sel) { sel.size = Math.max(12, sel.size - 6); sel.place(); } });
+    bDel.addEventListener("click", function () {
+      if (!sel) { return; }
+      sel.el.remove();
+      items.splice(items.indexOf(sel), 1);
+      sel = items.length ? items[items.length - 1] : null;
+      mark();
+    });
+    function close(v) {
+      URL.revokeObjectURL(url);
+      wrap.remove();
+      resolve(v);
+    }
+    bCancel.addEventListener("click", function () { close(false); });
+    bNext.addEventListener("click", function () {
+      if (!items.length) { close(file); return; }
+      const pvW = holder.getBoundingClientRect().width || 1;
+      let W = img.naturalWidth || 1080;
+      let H = img.naturalHeight || 1920;
+      const big = Math.max(W, H);
+      if (big > 1600) { W = Math.round(W * 1600 / big); H = Math.round(H * 1600 / big); }
+      const cv = document.createElement("canvas");
+      cv.width = W;
+      cv.height = H;
+      const cx = cv.getContext("2d");
+      cx.drawImage(img, 0, 0, W, H);
+      const k = W / pvW;
+      cx.textAlign = "center";
+      cx.textBaseline = "middle";
+      items.forEach(function (it) {
+        const px = it.size * k;
+        cx.font = "bold " + px + "px sans-serif";
+        const lines = it.value.split("\n");
+        lines.forEach(function (ln, i) {
+          const yy = it.y * H + (i - (lines.length - 1) / 2) * px * 1.2;
+          if (it.kind === "text") {
+            cx.lineWidth = px / 6;
+            cx.strokeStyle = it.color === "#000000" ? "#ffffff" : "#000000";
+            cx.lineJoin = "round";
+            cx.strokeText(ln, it.x * W, yy);
+          }
+          cx.fillStyle = it.color;
+          cx.fillText(ln, it.x * W, yy);
+        });
+      });
+      cv.toBlob(function (blob) {
+        if (!blob) { close(file); return; }
+        close(new File([blob], "story.jpg", { type: "image/jpeg" }));
+      }, "image/jpeg", 0.9);
+    });
+  });
+     }
 zoneL.addEventListener("click", prevItem);
 zoneR.addEventListener("click", nextItem);
 closeBtn.addEventListener("click", closeViewer);
