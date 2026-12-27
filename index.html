@@ -2426,6 +2426,7 @@ function showItem() {
   hPic.src = g.photo || "";
   hName.textContent = g.id === me.uid ? "আপনি" : g.name;
   hTime.textContent = ago(it.t);
+  playMusic(it);
   delBtn.style.display = g.id === me.uid ? "block" : "none";
   if (it.type === "video") {
     const v = document.createElement("video");
