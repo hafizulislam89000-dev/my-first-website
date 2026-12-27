@@ -2324,7 +2324,7 @@ fileInput.addEventListener("change", async function () {
   if (addLabel) { addLabel.textContent = "আপলোড হচ্ছে..."; }
   try {
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", file2);
     fd.append("upload_preset", PRESET);
     const res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/auto/upload", { method: "POST", body: fd });
     const j = await res.json();
