@@ -3796,5 +3796,64 @@ function watch() {
 }
 watch();
   </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const auth = getAuth(getApp());
+const SEP = " ➜ ";
+
+function findInput(el) {
+  let n = el;
+  while (n && n !== document.body) {
+    const f = n.querySelector && n.querySelector("textarea, input[type=text], input:not([type])");
+    if (f) { return f; }
+    n = n.parentNode;
+  }
+  return null;
+}
+
+const orig = window.fillComment;
+if (typeof orig === "function") {
+  window.fillComment = function (el, c, postId, post, onRemoved) {
+    orig(el, c, postId, post, onRemoved);
+    try {
+      const wrap = el.firstElementChild;
+      if (!wrap) { return; }
+      const body = wrap.children[1];
+      if (!body) { return; }
+      const nm = body.querySelector("b");
+      const tx = body.lastElementChild;
+      if (tx && tx.tagName === "SPAN") {
+        const s = tx.textContent;
+        if (s.charAt(0) === "@" && s.indexOf(SEP) > 0) {
+          const k = s.indexOf(SEP);
+          tx.textContent = "";
+          const tag = document.createElement("span");
+          tag.textContent = s.slice(0, k);
+          tag.style.cssText = "color:#1877f2;font-weight:bold;";
+          tx.appendChild(tag);
+          tx.appendChild(document.createTextNode(" " + s.slice(k + SEP.length)));
+        }
+      }
+      if (nm && auth.currentUser) {
+        const name = nm.textContent.trim();
+        const rb = document.createElement("div");
+        rb.textContent = "↩ উত্তর দিন";
+        rb.style.cssText = "margin-top:3px;font-size:13px;color:#65676b;cursor:pointer;font-weight:bold;";
+        rb.addEventListener("click", function () {
+          const f = findInput(el);
+          if (!f) { return; }
+          f.value = "@" + name + SEP;
+          f.focus();
+          try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {}
+          f.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        body.appendChild(rb);
+      }
+    } catch (e) {}
+  };
+}
+          </script>
 </body>
                                        </html>
