@@ -3441,6 +3441,7 @@ async function openChat(uid, name, photo) {
       const mine = m.from === me.uid;
       const b = el("div", "max-width:78%;padding:8px 12px;border-radius:16px;word-wrap:break-word;" + (mine ? "align-self:flex-end;background:#1877f2;color:#fff;" : "align-self:flex-start;background:#e4e6eb;color:#050505;"));
       b.textContent = m.text;
+      b.dataset.mid = d.id; b.dataset.cid = cid;
       msgs.appendChild(b);
     });
     msgs.scrollTop = msgs.scrollHeight;
