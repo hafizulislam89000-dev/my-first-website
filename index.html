@@ -3855,5 +3855,123 @@ if (typeof orig === "function") {
   };
 }
           </script>
+  <script>
+(function () {
+  var TAG = "[img]";
+  var busy = false;
+
+  function viewer(src) {
+    var v = document.createElement("div");
+    v.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:1600;background:#000;display:flex;align-items:center;justify-content:center;";
+    var im = document.createElement("img");
+    im.src = src;
+    im.style.cssText = "max-width:100%;max-height:100%;";
+    v.appendChild(im);
+    v.addEventListener("click", function () { v.remove(); });
+    document.body.appendChild(v);
+  }
+
+  function shrink(file) {
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(file);
+      var im = new Image();
+      im.onload = function () {
+        var W = im.naturalWidth, H = im.naturalHeight;
+        var big = Math.max(W, H);
+        if (big > 1400) { W = Math.round(W * 1400 / big); H = Math.round(H * 1400 / big); }
+        var cv = document.createElement("canvas");
+        cv.width = W;
+        cv.height = H;
+        cv.getContext("2d").drawImage(im, 0, 0, W, H);
+        cv.toBlob(function (b) {
+          URL.revokeObjectURL(url);
+          resolve(b || file);
+        }, "image/jpeg", 0.85);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      im.src = url;
+    });
+  }
+
+  function addCamera(input) {
+    var bar = input.parentNode;
+    var cam = document.createElement("button");
+    cam.textContent = "📷";
+    cam.style.cssText = "flex:none;border:none;border-radius:20px;padding:8px 12px;font-size:20px;background:#e4e6eb;";
+    var fin = document.createElement("input");
+    fin.type = "file";
+    fin.accept = "image/*";
+    fin.style.display = "none";
+    bar.insertBefore(cam, input);
+    bar.appendChild(fin);
+    cam.addEventListener("click", function () { if (!busy) { fin.click(); } });
+    fin.addEventListener("change", async function () {
+      var f = fin.files && fin.files[0];
+      fin.value = "";
+      if (!f || busy) { return; }
+      if (f.type.indexOf("image") !== 0) { alert("শুধু ছবি পাঠানো যাবে।"); return; }
+      if (f.size > 10 * 1024 * 1024) { alert("ছবি ১০ MB এর বেশি হতে পারবে না।"); return; }
+      busy = true;
+      cam.textContent = "⏳";
+      try {
+        var blob = await shrink(f);
+        var fd = new FormData();
+        fd.append("file", blob, "chat.jpg");
+        fd.append("upload_preset", "hafizul_social");
+        var res = await fetch("https://api.cloudinary.com/v1_1/u9oiomeo/image/upload", { method: "POST", body: fd });
+        var j = await res.json();
+        if (!j.secure_url) { throw new Error("upload"); }
+        var send = input.nextElementSibling;
+        while (send && send.tagName !== "BUTTON") { send = send.nextElementSibling; }
+        input.value = TAG + j.secure_url;
+        if (send) { send.click(); }
+      } catch (e) {
+        alert("ছবি পাঠানো যায়নি। আবার চেষ্টা করুন।");
+      }
+      cam.textContent = "📷";
+      busy = false;
+    });
+  }
+
+  function scan() {
+    var inputs = document.querySelectorAll("input[placeholder='মেসেজ লিখুন...']");
+    for (var i = 0; i < inputs.length; i++) {
+      if (!inputs[i].dataset.cam) {
+        inputs[i].dataset.cam = "1";
+        addCamera(inputs[i]);
+      }
+    }
+    var divs = document.querySelectorAll("div");
+    for (var k = 0; k < divs.length; k++) {
+      var d = divs[k];
+      if (d.children.length === 0) {
+        var t = d.textContent;
+        if (t.indexOf(TAG + "http") === 0) {
+          var src = t.slice(TAG.length).trim();
+          var isBubble = d.style.maxWidth === "78%";
+          d.textContent = "";
+          if (isBubble) {
+            var im = document.createElement("img");
+            im.src = src;
+            im.style.cssText = "display:block;max-width:100%;width:220px;border-radius:12px;cursor:pointer;";
+            im.addEventListener("click", (function (s) { return function () { viewer(s); }; })(src));
+            d.appendChild(im);
+          } else {
+            d.textContent = "📷 ছবি";
+          }
+        }
+      }
+    }
+  }
+
+  var pending = false;
+  new MutationObserver(function () {
+    if (pending) { return; }
+    pending = true;
+    requestAnimationFrame(function () { pending = false; scan(); });
+  }).observe(document.body, { childList: true, subtree: true });
+  scan();
+})();
+  </script>
 </body>
                                        </html>
