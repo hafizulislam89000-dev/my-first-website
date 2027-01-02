@@ -3974,5 +3974,60 @@ if (typeof orig === "function") {
   scan();
 })();
   </script>
+  <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const db = getFirestore(getApp());
+let timer = null;
+let sx = 0;
+let sy = 0;
+let fired = false;
+
+function bubbleOf(t) {
+  return t && t.closest ? t.closest("div[data-mid]") : null;
+}
+
+function cancel() {
+  if (timer) { clearTimeout(timer); timer = null; }
+}
+
+document.addEventListener("pointerdown", function (e) {
+  const b = bubbleOf(e.target);
+  if (!b || b.style.alignSelf !== "flex-end") { return; }
+  fired = false;
+  sx = e.clientX;
+  sy = e.clientY;
+  cancel();
+  timer = setTimeout(async function () {
+    timer = null;
+    fired = true;
+    if (!confirm("এই মেসেজটি মুছে ফেলবেন?")) { return; }
+    try {
+      await deleteDoc(doc(db, "chats", b.dataset.cid, "messages", b.dataset.mid));
+    } catch (err) {
+      alert("মেসেজ মোছা যায়নি।");
+    }
+  }, 400);
+}, true);
+
+document.addEventListener("pointermove", function (e) {
+  if (timer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) { cancel(); }
+}, true);
+document.addEventListener("pointerup", cancel, true);
+document.addEventListener("pointercancel", cancel, true);
+
+document.addEventListener("click", function (e) {
+  if (fired && bubbleOf(e.target)) {
+    e.stopPropagation();
+    e.preventDefault();
+    fired = false;
+  }
+}, true);
+
+document.addEventListener("contextmenu", function (e) {
+  if (bubbleOf(e.target)) { e.preventDefault(); }
+}, true);
+  </script>
 </body>
                                        </html>
